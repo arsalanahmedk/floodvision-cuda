@@ -96,7 +96,7 @@ h1 .grad{background:linear-gradient(92deg,var(--accent) 10%,var(--accent3) 90%);
 .chip-gpu b{color:var(--accent3)}
 
 /* sections */
-section.block{padding:64px 0 8px}
+section.block{padding:64px 0 8px;scroll-margin-top:84px}
 .sec-head{max-width:720px;margin-bottom:34px}
 .sec-head .eyebrow{margin-bottom:16px}
 h2{font-size:clamp(30px,3.6vw,42px);font-weight:800;letter-spacing:-.025em;line-height:1.12}
@@ -138,7 +138,8 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px}
   overflow:hidden;min-height:380px;display:flex;align-items:center;justify-content:center}
 .viewer img{max-width:100%;max-height:600px;display:block}
 .placeholder{color:var(--faint);padding:70px 24px;text-align:center;font-size:15.5px;line-height:1.7}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:14px;margin-top:18px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:14px;margin-top:18px}
+@media(min-width:1100px){.stats{grid-template-columns:repeat(5,1fr)}}
 .stat{background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.015));
   border:1px solid var(--line);border-radius:16px;padding:18px}
 .stat .v{font-family:"JetBrains Mono",monospace;font-size:29px;font-weight:700;color:var(--accent);letter-spacing:-.02em}
