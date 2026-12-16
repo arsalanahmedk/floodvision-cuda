@@ -216,6 +216,19 @@ footer{margin-top:118px;border-top:1px solid var(--line);padding:40px 0 52px;col
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
   html{scroll-behavior:auto}.reveal{opacity:1;transform:none;filter:none}}
+
+/* overflow + balance fixes */
+.demo{grid-template-columns:370px minmax(0,1fr)}
+.demo .card{min-width:0}
+.stats{grid-template-columns:repeat(auto-fit,minmax(128px,1fr))}
+@media(min-width:1100px){.stats{grid-template-columns:repeat(auto-fit,minmax(128px,1fr))}}
+.stat .v{font-size:26px;white-space:nowrap}
+.bar-row{grid-template-columns:132px minmax(0,1fr) 80px}
+.steps{grid-template-columns:repeat(4,1fr)}
+@media(max-width:980px){.steps{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.steps{grid-template-columns:1fr}}
+.step .num{-webkit-text-stroke:1.6px #8fb0cf}
+.viewer img{width:100%;height:auto}
 </style>
 </head>
 <body>
