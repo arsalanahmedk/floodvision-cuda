@@ -183,6 +183,48 @@ footer{margin-top:84px;border-top:1px solid var(--line);padding:36px 0 46px;colo
 .foot-in{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap;align-items:center}
 .reveal{opacity:0;transform:translateY(22px);transition:opacity .7s ease,transform .7s ease}
 .reveal.in{opacity:1;transform:none}
+
+/* --- Motion polish: Magic UI / Emil Kowalski / Motion patterns --- */
+:root{--ease-out:cubic-bezier(.23,1,.32,1);--ease-in-out:cubic-bezier(.77,0,.175,1)}
+.btn{transition:transform .16s var(--ease-out),box-shadow .2s ease,background .2s ease}
+.btn:active{transform:scale(.97)}
+.tabs button,.seg button{transition:background .18s ease,color .18s ease,transform .14s var(--ease-out)}
+.tabs button:active,.seg button:active{transform:scale(.96)}
+h1 .grad{background-size:220% 100%;animation:gradShift 7s ease-in-out infinite}
+@keyframes gradShift{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+.btn-primary{position:relative;overflow:hidden}
+.btn-primary::after{content:"";position:absolute;inset:0;
+  background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.45) 50%,transparent 65%);
+  transform:translateX(-120%);animation:shimmer 3.4s var(--ease-in-out) infinite}
+@keyframes shimmer{55%,100%{transform:translateX(120%)}}
+.hero-visual::before{content:"";position:absolute;inset:-1px;border-radius:25px;padding:1.5px;z-index:3;pointer-events:none;
+  background:conic-gradient(from var(--beam,0deg),transparent 0 78%,rgba(34,195,238,.95) 88%,rgba(52,224,176,.95) 93%,transparent 100%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;animation:beamSpin 6s linear infinite}
+@property --beam{syntax:'<angle>';initial-value:0deg;inherits:false}
+@keyframes beamSpin{to{--beam:360deg}}
+.marquee{overflow:hidden;border-block:1px solid var(--line);margin-top:44px;padding:16px 0;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);
+          mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+.marquee-track{display:flex;gap:54px;width:max-content;animation:marquee 30s linear infinite}
+.marquee:hover .marquee-track{animation-play-state:paused}
+.marquee span{font-family:"JetBrains Mono",monospace;font-size:13.5px;font-weight:600;
+  letter-spacing:.16em;color:var(--faint);white-space:nowrap;text-transform:uppercase}
+.marquee b{color:var(--accent);font-weight:700}
+@keyframes marquee{to{transform:translateX(calc(-50% - 27px))}}
+.card,.step{position:relative}
+.card::before,.step::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  opacity:0;transition:opacity .35s ease;
+  background:radial-gradient(420px circle at var(--mx,50%) var(--my,50%),rgba(34,195,238,.11),transparent 65%)}
+.card:hover::before,.step:hover::before{opacity:1}
+.reveal{filter:blur(6px);transition:opacity .7s var(--ease-out),transform .7s var(--ease-out),filter .7s var(--ease-out)}
+.reveal.in{filter:blur(0)}
+.step{transition:transform .25s var(--ease-out),border-color .25s ease}
+::-webkit-scrollbar{width:11px}::-webkit-scrollbar-track{background:#050d17}
+::-webkit-scrollbar-thumb{background:#16405e;border-radius:99px;border:2px solid #050d17}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  html{scroll-behavior:auto}.reveal{opacity:1;transform:none;filter:none}}
 </style>
 </head>
 <body>
@@ -224,6 +266,7 @@ footer{margin-top:84px;border-top:1px solid var(--line);padding:36px 0 46px;colo
       <span>Candidate flood region<small>20.26% of scene · human review</small></span></div>
   </div>
 </header>
+<div class="wrap"><div class="marquee" aria-hidden="true"><div class="marquee-track"><span>CUDA C++</span><span>7 GPU kernels</span><span>Shared-memory tiling</span><span>Constant memory</span><span>Otsu thresholding</span><span>Sobel edges</span><span>Trained water-score model</span><span>Tesla T4 · 74× speedup</span><span>100% CPU–GPU agreement</span><span>Pinned host buffers</span><span>Coalesced access</span><span>Privatised histogram</span><span>CUDA C++</span><span>7 GPU kernels</span><span>Shared-memory tiling</span><span>Constant memory</span><span>Otsu thresholding</span><span>Sobel edges</span><span>Trained water-score model</span><span>Tesla T4 · 74× speedup</span><span>100% CPU–GPU agreement</span><span>Pinned host buffers</span><span>Coalesced access</span><span>Privatised histogram</span></div></div></div>
 
 <main class="wrap">
   <section class="block" id="demo">
@@ -505,6 +548,26 @@ $("runBtn").onclick = () => {
   setTimeout(() => { process(); $("runBtn").disabled = false; $("runBtn").textContent = "Run pipeline"; }, 30);
 };
 
+
+// Number ticker (Magic UI pattern) + magic-card spotlight
+document.querySelectorAll(".hstat .v").forEach(el => {
+  const m = el.textContent.match(/([\d.]+)/); if(!m) return;
+  const target = parseFloat(m[1]), dec = (m[1].split(".")[1] || "").length;
+  const suffix = el.innerHTML.replace(m[1], "@");
+  const t0 = performance.now(), dur = 1500;
+  (function tick(t){
+    const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 4);
+    el.innerHTML = suffix.replace("@", (target * e).toFixed(dec));
+    if(p < 1) requestAnimationFrame(tick);
+  })(t0);
+});
+document.querySelectorAll(".card,.step").forEach(el => {
+  el.addEventListener("pointermove", e => {
+    const r = el.getBoundingClientRect();
+    el.style.setProperty("--mx", ((e.clientX - r.left) / r.width * 100) + "%");
+    el.style.setProperty("--my", ((e.clientY - r.top) / r.height * 100) + "%");
+  });
+});
 </script>
 </body>
 </html>
