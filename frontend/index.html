@@ -3,177 +3,333 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FloodVision CUDA — GPU-Accelerated Flood Image Processing</title>
+<title>FloodVision CUDA — GPU Flood Image Processing</title>
+<meta name="description" content="GPU-accelerated intelligent image processing for flood-impact screening of aerial and satellite imagery. Seven CUDA kernels, a trained water-score model, 74x end-to-end speedup on a Tesla T4. COMP-460 CCP, PAF-IAST.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <style>
-  :root{
-    --bg:#07121d; --panel:#0d1d2e; --panel2:#10263c; --line:#1d3a56;
-    --text:#e8f2fa; --muted:#93aec4; --accent:#19b5e6; --accent2:#0b6fa4;
-    --warn:#f5c542; --good:#2ecc8f; --radius:16px;
-  }
-  *{box-sizing:border-box}
-  body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
-       background:radial-gradient(1100px 500px at 80% -10%,#11456e 0%,var(--bg) 55%);
-       color:var(--text);min-height:100vh}
-  header{padding:28px 32px 10px;max-width:1280px;margin:0 auto}
-  .badge{display:inline-block;background:rgba(25,181,230,.14);color:var(--accent);
-         border:1px solid rgba(25,181,230,.45);border-radius:999px;
-         padding:4px 12px;font-size:12px;letter-spacing:.12em;font-weight:600}
-  h1{margin:12px 0 6px;font-size:38px;line-height:1.1}
-  h1 span{color:var(--accent)}
-  .sub{color:var(--muted);max-width:860px;font-size:16px;line-height:1.55;margin:0}
-  main{max-width:1280px;margin:0 auto;padding:20px 32px 48px;
-       display:grid;grid-template-columns:340px 1fr;gap:20px}
-  @media(max-width:900px){main{grid-template-columns:1fr}}
-  .card{background:linear-gradient(180deg,var(--panel2),var(--panel));
-        border:1px solid var(--line);border-radius:var(--radius);padding:20px}
-  .card h2{margin:0 0 14px;font-size:16px;letter-spacing:.06em;text-transform:uppercase;
-           color:var(--accent)}
-  .drop{border:2px dashed var(--line);border-radius:12px;padding:26px 14px;
-        text-align:center;color:var(--muted);cursor:pointer;transition:.2s}
-  .drop:hover,.drop.over{border-color:var(--accent);color:var(--text);
-        background:rgba(25,181,230,.06)}
-  button{background:var(--accent2);color:#fff;border:0;border-radius:10px;
-         padding:11px 16px;font-size:15px;font-weight:600;cursor:pointer;width:100%}
-  button:hover{background:var(--accent)}
-  button.secondary{background:transparent;border:1px solid var(--line);color:var(--text)}
-  button.secondary:hover{border-color:var(--accent)}
-  button:disabled{opacity:.55;cursor:wait}
-  .row{display:flex;gap:10px;margin-top:12px}
-  label{font-size:13px;color:var(--muted);display:block;margin:16px 0 6px}
-  select,input[type=range]{width:100%}
-  select{background:var(--panel);color:var(--text);border:1px solid var(--line);
-         border-radius:8px;padding:9px}
-  .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-  .seg button{border-radius:0;background:transparent;color:var(--muted);padding:9px 4px;font-size:13px}
-  .seg button.active{background:var(--accent2);color:#fff}
-  .viewer{position:relative;background:#04101c;border:1px solid var(--line);
-          border-radius:12px;overflow:hidden;min-height:340px;
-          display:flex;align-items:center;justify-content:center}
-  .viewer img{max-width:100%;max-height:560px;display:block}
-  .viewer .placeholder{color:var(--muted);padding:60px 20px;text-align:center;line-height:1.6}
-  .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
-  .tabs button{width:auto;padding:8px 14px;font-size:13px;background:transparent;
-               border:1px solid var(--line);color:var(--muted)}
-  .tabs button.active{background:var(--accent2);color:#fff;border-color:var(--accent2)}
-  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
-         gap:12px;margin-top:16px}
-  .stat{background:rgba(255,255,255,.03);border:1px solid var(--line);
-        border-radius:12px;padding:14px}
-  .stat .v{font-size:26px;font-weight:700;color:var(--accent)}
-  .stat .k{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-top:2px}
-  .bar-row{display:grid;grid-template-columns:130px 1fr 84px;gap:10px;align-items:center;
-           font-size:13px;margin:7px 0;color:var(--muted)}
-  .bar{height:12px;background:rgba(255,255,255,.06);border-radius:6px;overflow:hidden}
-  .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent));
-         border-radius:6px;transition:width .5s}
-  table{width:100%;border-collapse:collapse;font-size:13px}
-  th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
-  th{color:var(--muted);font-weight:600}
-  .pipe{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px}
-  .pipe span{background:rgba(25,181,230,.1);border:1px solid rgba(25,181,230,.35);
-             padding:6px 11px;border-radius:999px}
-  .pipe b{color:var(--accent)}
-  .note{color:var(--muted);font-size:13px;line-height:1.6}
-  .err{color:#ff8a7a;font-size:14px;margin-top:10px;white-space:pre-wrap}
-  .full{grid-column:1/-1}
-  footer{max-width:1280px;margin:0 auto;padding:0 32px 36px;color:var(--muted);font-size:13px;line-height:1.6}
+:root{
+  --bg:#04090f; --bg2:#071320; --card:rgba(13,30,48,.72); --card-solid:#0b1c2e;
+  --line:rgba(94,180,230,.16); --line-strong:rgba(94,180,230,.34);
+  --text:#f2f8fd; --muted:#a7c2d8; --faint:#6f8fa9;
+  --accent:#22c3ee; --accent2:#0e8fd6; --accent3:#34e0b0; --warn:#ffd166;
+  --radius:20px; --shadow:0 24px 60px rgba(0,0,0,.45);
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);
+  color:var(--text);line-height:1.6;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+::selection{background:rgba(34,195,238,.35)}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{max-width:1240px;margin:0 auto;padding:0 28px}
+
+/* ambient background */
+.aurora{position:fixed;inset:0;z-index:-2;background:
+  radial-gradient(900px 520px at 85% -5%,rgba(14,143,214,.34),transparent 60%),
+  radial-gradient(760px 480px at -10% 22%,rgba(52,224,176,.13),transparent 60%),
+  radial-gradient(1000px 700px at 50% 115%,rgba(14,90,160,.22),transparent 62%),
+  linear-gradient(180deg,#050d17,#04090f 55%,#03070c)}
+.grid-overlay{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.5;
+  background-image:linear-gradient(rgba(120,190,235,.045) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(120,190,235,.045) 1px,transparent 1px);
+  background-size:56px 56px;
+  -webkit-mask-image:radial-gradient(ellipse 90% 60% at 50% 0%,#000 30%,transparent 75%);
+          mask-image:radial-gradient(ellipse 90% 60% at 50% 0%,#000 30%,transparent 75%)}
+
+/* nav */
+nav{position:sticky;top:0;z-index:50;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  background:rgba(4,10,17,.72);border-bottom:1px solid var(--line)}
+.nav-in{display:flex;align-items:center;justify-content:space-between;height:68px}
+.logo{display:flex;align-items:center;gap:12px;font-weight:800;font-size:19px;letter-spacing:-.02em;color:var(--text)}
+.logo:hover{text-decoration:none}
+.logo-mark{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;flex:none;
+  background:linear-gradient(140deg,var(--accent),var(--accent2) 60%,#0a5f96);
+  box-shadow:0 8px 22px rgba(34,195,238,.4)}
+.logo span{color:var(--accent)}
+.nav-links{display:flex;gap:30px;align-items:center;font-size:14.5px;font-weight:500}
+.nav-links a{color:var(--muted)} .nav-links a:hover{color:var(--text);text-decoration:none}
+.btn{display:inline-flex;align-items:center;gap:8px;border:0;cursor:pointer;font:inherit;
+  font-weight:700;border-radius:12px;padding:12px 22px;font-size:15px;transition:.18s}
+.btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#02141f;
+  box-shadow:0 10px 28px rgba(34,195,238,.35)}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 14px 34px rgba(34,195,238,.45);text-decoration:none}
+.btn-ghost{background:rgba(255,255,255,.04);color:var(--text);border:1px solid var(--line-strong)}
+.btn-ghost:hover{background:rgba(255,255,255,.09);text-decoration:none}
+.btn-nav{padding:9px 18px;font-size:14px}
+@media(max-width:820px){.nav-links a:not(.btn){display:none}}
+
+/* hero */
+.hero{padding:76px 0 30px;display:grid;grid-template-columns:1.05fr .95fr;gap:52px;align-items:center}
+@media(max-width:980px){.hero{grid-template-columns:1fr;padding-top:48px}}
+.eyebrow{display:inline-flex;align-items:center;gap:9px;font-size:12.5px;font-weight:700;
+  letter-spacing:.14em;text-transform:uppercase;color:var(--accent);
+  background:rgba(34,195,238,.09);border:1px solid rgba(34,195,238,.35);
+  padding:7px 14px;border-radius:999px}
+.eyebrow i{width:7px;height:7px;border-radius:50%;background:var(--accent3);
+  box-shadow:0 0 0 0 rgba(52,224,176,.6);animation:pulse 2s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 8px rgba(52,224,176,0)}100%{box-shadow:0 0 0 0 rgba(52,224,176,0)}}
+h1{font-size:clamp(42px,5.6vw,68px);line-height:1.04;font-weight:900;letter-spacing:-.03em;margin:22px 0 20px}
+h1 .grad{background:linear-gradient(92deg,var(--accent) 10%,var(--accent3) 90%);
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.lede{font-size:18.5px;color:var(--muted);max-width:560px;line-height:1.65}
+.lede b{color:var(--text)}
+.hero-cta{display:flex;gap:14px;margin:32px 0 38px;flex-wrap:wrap}
+.hero-stats{display:grid;grid-template-columns:repeat(4,auto);gap:14px 34px;justify-content:start}
+@media(max-width:560px){.hero-stats{grid-template-columns:repeat(2,auto)}}
+.hstat .v{font-family:"JetBrains Mono",monospace;font-size:27px;font-weight:700;color:var(--text);letter-spacing:-.02em}
+.hstat .v em{font-style:normal;color:var(--accent)}
+.hstat .k{font-size:12px;color:var(--faint);text-transform:uppercase;letter-spacing:.1em;font-weight:600;margin-top:1px}
+.hero-visual{position:relative}
+.hero-visual .frame{border-radius:24px;overflow:hidden;border:1px solid var(--line-strong);
+  box-shadow:var(--shadow);position:relative}
+.hero-visual img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover}
+.hero-visual .frame::after{content:"";position:absolute;inset:0;
+  background:linear-gradient(180deg,transparent 62%,rgba(3,10,17,.72))}
+.chip{position:absolute;z-index:2;display:flex;align-items:center;gap:9px;
+  background:rgba(6,18,30,.82);backdrop-filter:blur(10px);border:1px solid var(--line-strong);
+  border-radius:14px;padding:10px 15px;font-size:13.5px;font-weight:600;box-shadow:var(--shadow)}
+.chip small{display:block;color:var(--muted);font-weight:500;font-size:11.5px}
+.chip .dot{width:10px;height:10px;border-radius:3px;flex:none}
+.chip-flood{left:18px;bottom:18px}
+.chip-gpu{right:18px;top:18px;font-family:"JetBrains Mono",monospace}
+.chip-gpu b{color:var(--accent3)}
+
+/* sections */
+section.block{padding:64px 0 8px}
+.sec-head{max-width:720px;margin-bottom:34px}
+.sec-head .eyebrow{margin-bottom:16px}
+h2{font-size:clamp(30px,3.6vw,42px);font-weight:800;letter-spacing:-.025em;line-height:1.12}
+.sec-head p{color:var(--muted);font-size:17px;margin-top:12px}
+
+/* demo */
+.demo{display:grid;grid-template-columns:360px 1fr;gap:22px;align-items:start}
+@media(max-width:980px){.demo{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:26px;backdrop-filter:blur(12px);box-shadow:0 16px 44px rgba(0,0,0,.32)}
+.card h3{font-size:13px;font-weight:700;letter-spacing:.13em;text-transform:uppercase;
+  color:var(--accent);margin-bottom:18px;display:flex;align-items:center;gap:10px}
+.card h3 .n{display:grid;place-items:center;width:24px;height:24px;border-radius:8px;flex:none;
+  background:rgba(34,195,238,.14);border:1px solid rgba(34,195,238,.4);font-size:12.5px}
+.drop{border:1.5px dashed var(--line-strong);border-radius:16px;padding:34px 18px;text-align:center;
+  color:var(--muted);cursor:pointer;transition:.2s;background:rgba(255,255,255,.015)}
+.drop:hover,.drop.over{border-color:var(--accent);background:rgba(34,195,238,.06);color:var(--text)}
+.drop svg{margin-bottom:10px}
+.drop strong{display:block;color:var(--text);font-size:15.5px;margin-bottom:3px}
+.drop span{font-size:13.5px}
+.full-btn{width:100%;justify-content:center;margin-top:14px}
+label{font-size:13.5px;color:var(--muted);font-weight:600;display:block;margin:22px 0 9px}
+.seg{display:flex;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px}
+.seg button{flex:1;border:0;background:transparent;color:var(--muted);font:inherit;font-size:13.5px;
+  font-weight:600;padding:9px 4px;border-radius:9px;cursor:pointer;transition:.15s}
+.seg button.active{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#02141f}
+select{width:100%;background:rgba(255,255,255,.04);color:var(--text);border:1px solid var(--line);
+  border-radius:12px;padding:11px 13px;font:inherit;font-size:14.5px}
+input[type=range]{width:100%;accent-color:var(--accent);height:28px}
+.note{color:var(--faint);font-size:13.5px;line-height:1.65;margin-top:16px}
+.err{color:#ff9c9c;font-size:14px;margin-top:12px;min-height:0}
+#runBtn:disabled{opacity:.55;cursor:wait;transform:none}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.tabs button{border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--muted);
+  font:inherit;font-size:13.5px;font-weight:600;padding:8px 16px;border-radius:999px;cursor:pointer;transition:.15s}
+.tabs button:hover{color:var(--text);border-color:var(--line-strong)}
+.tabs button.active{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#02141f;border-color:transparent}
+.viewer{position:relative;background:#020a12;border:1px solid var(--line);border-radius:16px;
+  overflow:hidden;min-height:380px;display:flex;align-items:center;justify-content:center}
+.viewer img{max-width:100%;max-height:600px;display:block}
+.placeholder{color:var(--faint);padding:70px 24px;text-align:center;font-size:15.5px;line-height:1.7}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:14px;margin-top:18px}
+.stat{background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.015));
+  border:1px solid var(--line);border-radius:16px;padding:18px}
+.stat .v{font-family:"JetBrains Mono",monospace;font-size:29px;font-weight:700;color:var(--accent);letter-spacing:-.02em}
+.stat .k{font-size:11.5px;color:var(--faint);text-transform:uppercase;letter-spacing:.09em;font-weight:600;margin-top:3px}
+.bars-title{font-size:13px;font-weight:700;letter-spacing:.13em;text-transform:uppercase;color:var(--accent);margin:28px 0 14px}
+.bar-row{display:grid;grid-template-columns:150px 1fr 86px;gap:12px;align-items:center;
+  font-size:13.5px;margin:9px 0;color:var(--muted)}
+.bar-row span:last-child{font-family:"JetBrains Mono",monospace;text-align:right;color:var(--text)}
+.bar{height:11px;background:rgba(255,255,255,.06);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px;
+  background:linear-gradient(90deg,var(--accent2),var(--accent),var(--accent3))}
+
+/* pipeline steps */
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(152px,1fr));gap:14px}
+.step{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px 18px;position:relative;transition:.2s}
+.step:hover{border-color:var(--line-strong);transform:translateY(-3px)}
+.step .num{font-family:"JetBrains Mono",monospace;font-size:13px;font-weight:700;color:var(--accent);
+  background:rgba(34,195,238,.12);border:1px solid rgba(34,195,238,.35);
+  width:30px;height:30px;border-radius:10px;display:grid;place-items:center;margin-bottom:14px}
+.step h4{font-size:15.5px;font-weight:700;margin-bottom:5px;letter-spacing:-.01em}
+.step p{font-size:13px;color:var(--muted);line-height:1.55}
+.legend{display:flex;gap:26px;flex-wrap:wrap;margin-top:20px;color:var(--muted);font-size:14px}
+.legend i{width:13px;height:13px;border-radius:4px;display:inline-block;margin-right:8px;vertical-align:-1px}
+
+/* bento results */
+.bento{display:grid;grid-template-columns:1fr 1.35fr;gap:22px;align-items:stretch}
+@media(max-width:980px){.bento{grid-template-columns:1fr}}
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+th{color:var(--faint);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.09em;text-align:left}
+th,td{padding:11px 8px;border-bottom:1px solid var(--line)}
+tr:last-child td{border-bottom:0}
+td{font-family:"JetBrains Mono",monospace;font-size:14px}
+td:first-child{font-family:Inter,sans-serif;font-weight:600}
+td.hot{color:var(--accent3);font-weight:700}
+.chart{width:100%;border-radius:14px;border:1px solid var(--line);display:block;background:#fff}
+.big-metric{display:flex;align-items:baseline;gap:14px;margin:6px 0 4px}
+.big-metric .v{font-family:"JetBrains Mono",monospace;font-size:52px;font-weight:700;color:var(--accent);letter-spacing:-.03em}
+.big-metric .k{color:var(--muted);font-size:14.5px;max-width:190px;line-height:1.45}
+
+footer{margin-top:84px;border-top:1px solid var(--line);padding:36px 0 46px;color:var(--faint);font-size:14px}
+.foot-in{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap;align-items:center}
+.reveal{opacity:0;transform:translateY(22px);transition:opacity .7s ease,transform .7s ease}
+.reveal.in{opacity:1;transform:none}
 </style>
 </head>
 <body>
-<header>
-  <span class="badge">COMP-460 · PARALLEL &amp; DISTRIBUTED COMPUTING · CCP</span>
-  <h1>FloodVision <span>CUDA</span></h1>
-  <p class="sub">GPU-accelerated intelligent image processing for rapid flood-impact
-  screening of aerial and satellite imagery. A learned water-score model, Otsu
-  thresholding, morphological cleanup and Sobel edge extraction run as seven CUDA
-  kernels — validated pixel-by-pixel against a CPU reference implementation.</p>
+<div class="aurora"></div><div class="grid-overlay"></div>
+
+<nav><div class="wrap nav-in">
+  <a class="logo" href="#">
+    <span class="logo-mark"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M2 15c2.5 0 2.5 2 5 2s2.5-2 5-2 2.5 2 5 2 2.5-2 5-2" stroke="#02141f" stroke-width="2.4" stroke-linecap="round"/><path d="M2 9c2.5 0 2.5 2 5 2s2.5-2 5-2 2.5 2 5 2 2.5-2 5-2" stroke="#02141f" stroke-width="2.4" stroke-linecap="round" opacity=".55"/></svg></span>
+    FloodVision&nbsp;<span>CUDA</span>
+  </a>
+  <div class="nav-links">
+    <a href="#demo">Live demo</a><a href="#pipeline">Pipeline</a><a href="#results">Results</a>
+    <a class="btn btn-primary btn-nav" href="https://github.com/arsalanahmedk/floodvision-cuda">GitHub repo</a>
+  </div>
+</div></nav>
+
+<header class="wrap hero">
+  <div>
+    <span class="eyebrow"><i></i>COMP-460 · Parallel &amp; Distributed Computing · CCP</span>
+    <h1>Flood mapping at <span class="grad">GPU speed.</span></h1>
+    <p class="lede">A learned water-score model running inside <b>seven CUDA kernels</b> screens
+    aerial and satellite imagery for candidate flooded regions — validated pixel-for-pixel
+    against a CPU reference, with a <b>74× end-to-end speedup</b> measured on a Tesla T4.</p>
+    <div class="hero-cta">
+      <a class="btn btn-primary" href="#demo">Try the live demo ↓</a>
+      <a class="btn btn-ghost" href="https://github.com/arsalanahmedk/floodvision-cuda">Source, report &amp; slides</a>
+    </div>
+    <div class="hero-stats">
+      <div class="hstat"><div class="v">74<em>×</em></div><div class="k">GPU speedup</div></div>
+      <div class="hstat"><div class="v">0.86</div><div class="k">Test IoU</div></div>
+      <div class="hstat"><div class="v">100<em>%</em></div><div class="k">CPU–GPU agreement</div></div>
+      <div class="hstat"><div class="v">41<em>ms</em></div><div class="k">4096² end-to-end</div></div>
+    </div>
+  </div>
+  <div class="hero-visual">
+    <div class="frame"><img src="/api/sample" alt="Aerial scene with candidate flooded regions highlighted in blue"></div>
+    <div class="chip chip-gpu">Tesla T4 · kernel <b>0.59 ms</b></div>
+    <div class="chip chip-flood"><span class="dot" style="background:#22a8ee"></span>
+      <span>Candidate flood region<small>20.26% of scene · human review</small></span></div>
+  </div>
 </header>
 
-<main>
-  <section class="card">
-    <h2>1 · Input image</h2>
-    <div class="drop" id="drop">
-      <strong>Drop an aerial / satellite image</strong><br>
-      or click to choose (PNG / JPG)
-      <input type="file" id="file" accept="image/*" hidden>
+<main class="wrap">
+  <section class="block" id="demo">
+    <div class="sec-head reveal">
+      <span class="eyebrow">Live demo</span>
+      <h2>Run the pipeline yourself</h2>
+      <p>Load the sample aerial scene or drop in your own image. The backend runs the compiled CUDA binary when available, otherwise the identical CPU pipeline — and labels which one ran.</p>
     </div>
-    <div class="row">
-      <button class="secondary" id="sampleBtn">Load sample scene</button>
-    </div>
+    <div class="demo">
+      <div class="card reveal">
+        <h3><span class="n">1</span>Input image</h3>
+        <div class="drop" id="drop">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0 4 4m-4-4L8 8" stroke="#22c3ee" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" stroke="#22c3ee" stroke-width="2" stroke-linecap="round"/></svg>
+          <strong>Drop an aerial / satellite image</strong>
+          <span>or click to choose · PNG / JPG</span>
+          <input type="file" id="file" accept="image/*" hidden>
+        </div>
+        <button class="btn btn-ghost full-btn" id="sampleBtn">Load sample scene</button>
+        <h3 style="margin-top:30px"><span class="n">2</span>Processing options</h3>
+        <label>Threshold strategy</label>
+        <div class="seg" id="thrSeg">
+          <button data-mode="otsu" class="active">Otsu (auto)</button>
+          <button data-mode="trained">Trained</button>
+          <button data-mode="manual">Manual</button>
+        </div>
+        <label>Manual threshold: <span id="thrVal">130</span> / 255</label>
+        <input type="range" id="thrRange" min="0" max="255" value="130">
+        <label>CUDA block size</label>
+<select id="blockSel"><option value="8">8 × 8</option><option value="16" selected>16 × 16</option><option value="32">32 × 32</option></select>
+<p class="note" id="backendNote"></p>
+        <button class="btn btn-primary full-btn" id="runBtn" disabled>Run pipeline</button>
+        <div class="err" id="err"></div>
+        <p class="note">Kernel time and end-to-end time (including host↔device transfers) are reported separately.</p>
+      </div>
 
-    <h2 style="margin-top:26px">2 · Processing options</h2>
-    <label>Threshold strategy</label>
-    <div class="seg" id="thrSeg">
-      <button data-mode="otsu" class="active">Otsu (auto)</button>
-      <button data-mode="trained">Trained</button>
-      <button data-mode="manual">Manual</button>
+      <div class="card reveal">
+        <h3><span class="n">3</span>Result</h3>
+        <div class="tabs" id="tabs">
+          <button data-view="original">Original</button>
+          <button data-view="overlay" class="active">Flood overlay</button>
+          <button data-view="mask">Flood mask</button>
+          <button data-view="score">Water score</button>
+          <button data-view="edges">Sobel edges</button>
+          <button data-view="blurred">Gaussian blur</button>
+        </div>
+        <div class="viewer" id="viewer"><div class="placeholder">Load the sample scene or upload an image,<br>
+          then run the pipeline to highlight candidate flooded regions.</div></div>
+        <div class="stats" id="stats"></div>
+        <div class="bars-title">Per-stage execution time</div>
+        <div id="bars"><p class="note" style="margin:0">Stage timings appear here after a run.</p></div>
+      </div>
     </div>
-    <label>Manual threshold: <span id="thrVal">130</span> / 255</label>
-    <input type="range" id="thrRange" min="0" max="255" value="130">
-    <label>CUDA block size (threads per block = block × block)</label>
-    <select id="blockSel">
-      <option value="8">8 × 8 = 64 threads</option>
-      <option value="16" selected>16 × 16 = 256 threads</option>
-      <option value="32">32 × 32 = 1024 threads</option>
-    </select>
-    <div class="row"><button id="runBtn" disabled>Run pipeline</button></div>
-    <div class="err" id="err"></div>
-    <p class="note" id="backendNote">Checking backend…</p>
   </section>
 
-  <section class="card">
-    <h2>Result</h2>
-    <div class="tabs" id="tabs">
-      <button data-view="original">Original</button>
-      <button data-view="overlay" class="active">Flood overlay</button>
-      <button data-view="mask">Flood mask</button>
-      <button data-view="score">Water score</button>
-      <button data-view="edges">Sobel edges</button>
-      <button data-view="blurred">Gaussian blur</button>
+  <section class="block" id="pipeline">
+    <div class="sec-head reveal">
+      <span class="eyebrow">Architecture</span>
+      <h2>Seven CUDA kernels, one fused pipeline</h2>
+      <p>Every stage is a purpose-built kernel: shared-memory tiling with halos, privatised
+      histograms, constant-memory model weights and coalesced global access throughout.</p>
     </div>
-    <div class="viewer" id="viewer">
-      <div class="placeholder">Load the sample scene or upload an image,<br>
-      then run the pipeline to highlight candidate flooded regions.</div>
+    <div class="steps reveal">
+      <div class="step"><div class="num">01</div><h4>Gaussian blur</h4><p>5×5 filter, shared-memory tile + 2px halo, weights in constant memory.</p></div>
+      <div class="step"><div class="num">02</div><h4>Water score</h4><p>Learned logistic model over five colour features, weights in constant memory.</p></div>
+      <div class="step"><div class="num">03</div><h4>Histogram</h4><p>Privatised per-block histogram with shared-memory atomics.</p></div>
+      <div class="step"><div class="num">04</div><h4>Otsu threshold</h4><p>Automatic bimodal threshold from the score histogram.</p></div>
+      <div class="step"><div class="num">05</div><h4>Threshold mask</h4><p>Binary flood mask from score vs threshold.</p></div>
+      <div class="step"><div class="num">06</div><h4>Majority cleanup</h4><p>3×3 majority vote removes speckle, shared-memory tile.</p></div>
+      <div class="step"><div class="num">07</div><h4>Sobel + overlay</h4><p>Edge magnitude fused with the blue/yellow overlay and flood count.</p></div>
     </div>
-    <div class="stats" id="stats"></div>
-    <h2 style="margin-top:24px">Per-stage execution time</h2>
-    <div id="bars"><p class="note">Stage timings (kernel time vs transfer time) appear here after a run.</p></div>
+    <div class="legend reveal">
+      <span><i style="background:#22a8ee"></i>Blue — candidate flooded region for human review</span>
+      <span><i style="background:#ffd166"></i>Yellow — strong structural edges (roads / boundaries)</span>
+    </div>
   </section>
 
-  <section class="card full">
-    <h2>Processing pipeline — seven CUDA kernels</h2>
-    <div class="pipe">
-      <span><b>1</b> Gaussian blur · shared-memory tile + halo</span> →
-      <span><b>2</b> Learned water score · constant-memory weights</span> →
-      <span><b>3</b> Histogram · privatised shared atomics</span> →
-      <span><b>4</b> Otsu threshold</span> →
-      <span><b>5</b> Threshold mask</span> →
-      <span><b>6</b> Majority cleanup · shared tile</span> →
-      <span><b>7</b> Sobel edges + fused overlay</span>
+  <section class="block" id="results">
+    <div class="sec-head reveal">
+      <span class="eyebrow">Measured results</span>
+      <h2>Trained, benchmarked, verified</h2>
+      <p>Model quality on a held-out test split; GPU timings measured on a Tesla T4 —
+      kernel time and end-to-end time (including transfers) reported separately.</p>
     </div>
-    <p class="note" style="margin-top:14px">Blue overlay = candidate flooded region for human
-    review. Yellow = strong structural edges (roads / boundaries) outside the flood mask.
-    This is a screening aid, not an automated disaster decision — a human reviewer stays in the loop.</p>
-  </section>
-
-  <section class="card">
-    <h2>Trained model (held-out test)</h2>
-    <div id="modelBox"><p class="note">Loading model metrics…</p></div>
-  </section>
-
-  <section class="card">
-    <h2>Scaling benchmark</h2>
-    <div id="benchBox"><p class="note">Loading benchmark…</p></div>
+    <div class="bento">
+      <div class="card reveal">
+        <h3>Trained model · held-out test</h3>
+        <div id="modelBox"><p class="note" style="margin:0">Loading model metrics…</p></div>
+      </div>
+      <div class="card reveal">
+        <h3>GPU benchmark · Tesla T4</h3>
+        <div id="benchBox"><p class="note" style="margin:0">Loading benchmark…</p></div>
+      </div>
+    </div>
   </section>
 </main>
 
-<footer>
-  FloodVision CUDA · PAF-IAST, School of Computing Sciences · COMP-460 CCP.
-  CPU reference and CUDA implementation share identical mathematics; GPU runs report
-  kernel time separately from host↔device transfer time.
-</footer>
+<footer><div class="wrap foot-in">
+  <span>FloodVision CUDA · PAF-IAST, School of Computing Sciences · COMP-460 CCP · Screening aid only — a human reviewer stays in the loop.</span>
+  <a href="https://github.com/arsalanahmedk/floodvision-cuda">github.com/arsalanahmedk/floodvision-cuda</a>
+</div></footer>
 
 <script>
+const revealIO = new IntersectionObserver(es => es.forEach(e => {
+  if(e.isIntersecting){ e.target.classList.add("in"); revealIO.unobserve(e.target); }
+}), {threshold:.12});
+document.querySelectorAll(".reveal").forEach(el => revealIO.observe(el));
+
 const $ = id => document.getElementById(id);
 let imageData = null, result = null, thrMode = "otsu", view = "overlay";
 
@@ -286,6 +442,7 @@ $("runBtn").onclick = async () => {
     $("benchBox").innerHTML = `<p class="note">Run <code>python tools/benchmark.py</code> to generate the scaling table.</p>`;
   }
 })();
+
 </script>
 </body>
 </html>
