@@ -8,6 +8,8 @@ flood-impact screening of aerial/satellite imagery for disaster response.
 ![Tests](https://img.shields.io/badge/tests-6%2F6%20passing-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
+**▶ Live demo:** https://arsalanahmedk.github.io/floodvision-cuda/
+
 COMP-460 Parallel and Distributed Computing · Complex Computing Problem (CCP) ·
 PAF-IAST, School of Computing Sciences · BS-AI, Fall 2026 ·
 Instructor: Dr. Inayat Khan
