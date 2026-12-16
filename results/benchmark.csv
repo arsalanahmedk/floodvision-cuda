@@ -1,0 +1,5 @@
+width,height,backend,block,cpu_ms,kernel_ms,end_to_end_ms,h2d_ms,d2h_ms,speedup_kernel,speedup_end_to_end,throughput_mp_per_s,flood_percent,threshold,mask_agreement_percent
+512,512,cpu,16,45.232,45.232,45.232,0,0,1.0,1.0,5.796,20.29,130,
+1024,1024,cpu,16,137.723,137.723,137.723,0,0,1.0,1.0,7.614,20.262,131,
+2048,2048,cpu,16,560.755,560.755,560.755,0,0,1.0,1.0,7.48,20.265,131,
+4096,4096,cpu,16,2109.319,2109.319,2109.319,0,0,1.0,1.0,7.954,20.267,131,

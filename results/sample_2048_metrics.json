@@ -1,0 +1,13 @@
+{
+  "backend": "cpu",
+  "device": "none (CPU-only build or --cpu-only)",
+  "width": 2048, "height": 2048, "megapixels": 4.1943,
+  "block": 16, "repeat": 3, "threshold": 128,
+  "flood_percent": 35.070,
+  "cpu_ms": {"blur": 268.816, "score": 81.683, "hist_otsu": 3.579, "threshold": 4.027, "majority": 45.140, "sobel": 115.492, "overlay": 12.803, "total": 531.541},
+  "gpu_ms": {"h2d": 0.000, "blur": 0.000, "score": 0.000, "hist": 0.000, "threshold": 0.000, "majority": 0.000, "sobel": 0.000, "overlay": 0.000, "d2h": 0.000, "kernel_total": 0.000, "end_to_end": 0.000},
+  "speedup_kernel": 0.000, "speedup_end_to_end": 0.000,
+  "throughput_mp_per_s": 7.891,
+  "occupancy_blocks_per_sm": 0,
+  "validation": {"score_max_abs_diff": -1, "mask_agreement_percent": -1.0000}
+}

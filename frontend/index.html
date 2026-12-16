@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FloodVision CUDA — GPU-Accelerated Flood Image Processing</title>
+<style>
+  :root{
+    --bg:#07121d; --panel:#0d1d2e; --panel2:#10263c; --line:#1d3a56;
+    --text:#e8f2fa; --muted:#93aec4; --accent:#19b5e6; --accent2:#0b6fa4;
+    --warn:#f5c542; --good:#2ecc8f; --radius:16px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
+       background:radial-gradient(1100px 500px at 80% -10%,#11456e 0%,var(--bg) 55%);
+       color:var(--text);min-height:100vh}
+  header{padding:28px 32px 10px;max-width:1280px;margin:0 auto}
+  .badge{display:inline-block;background:rgba(25,181,230,.14);color:var(--accent);
+         border:1px solid rgba(25,181,230,.45);border-radius:999px;
+         padding:4px 12px;font-size:12px;letter-spacing:.12em;font-weight:600}
+  h1{margin:12px 0 6px;font-size:38px;line-height:1.1}
+  h1 span{color:var(--accent)}
+  .sub{color:var(--muted);max-width:860px;font-size:16px;line-height:1.55;margin:0}
+  main{max-width:1280px;margin:0 auto;padding:20px 32px 48px;
+       display:grid;grid-template-columns:340px 1fr;gap:20px}
+  @media(max-width:900px){main{grid-template-columns:1fr}}
+  .card{background:linear-gradient(180deg,var(--panel2),var(--panel));
+        border:1px solid var(--line);border-radius:var(--radius);padding:20px}
+  .card h2{margin:0 0 14px;font-size:16px;letter-spacing:.06em;text-transform:uppercase;
+           color:var(--accent)}
+  .drop{border:2px dashed var(--line);border-radius:12px;padding:26px 14px;
+        text-align:center;color:var(--muted);cursor:pointer;transition:.2s}
+  .drop:hover,.drop.over{border-color:var(--accent);color:var(--text);
+        background:rgba(25,181,230,.06)}
+  button{background:var(--accent2);color:#fff;border:0;border-radius:10px;
+         padding:11px 16px;font-size:15px;font-weight:600;cursor:pointer;width:100%}
+  button:hover{background:var(--accent)}
+  button.secondary{background:transparent;border:1px solid var(--line);color:var(--text)}
+  button.secondary:hover{border-color:var(--accent)}
+  button:disabled{opacity:.55;cursor:wait}
+  .row{display:flex;gap:10px;margin-top:12px}
+  label{font-size:13px;color:var(--muted);display:block;margin:16px 0 6px}
+  select,input[type=range]{width:100%}
+  select{background:var(--panel);color:var(--text);border:1px solid var(--line);
+         border-radius:8px;padding:9px}
+  .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .seg button{border-radius:0;background:transparent;color:var(--muted);padding:9px 4px;font-size:13px}
+  .seg button.active{background:var(--accent2);color:#fff}
+  .viewer{position:relative;background:#04101c;border:1px solid var(--line);
+          border-radius:12px;overflow:hidden;min-height:340px;
+          display:flex;align-items:center;justify-content:center}
+  .viewer img{max-width:100%;max-height:560px;display:block}
+  .viewer .placeholder{color:var(--muted);padding:60px 20px;text-align:center;line-height:1.6}
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .tabs button{width:auto;padding:8px 14px;font-size:13px;background:transparent;
+               border:1px solid var(--line);color:var(--muted)}
+  .tabs button.active{background:var(--accent2);color:#fff;border-color:var(--accent2)}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+         gap:12px;margin-top:16px}
+  .stat{background:rgba(255,255,255,.03);border:1px solid var(--line);
+        border-radius:12px;padding:14px}
+  .stat .v{font-size:26px;font-weight:700;color:var(--accent)}
+  .stat .k{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-top:2px}
+  .bar-row{display:grid;grid-template-columns:130px 1fr 84px;gap:10px;align-items:center;
+           font-size:13px;margin:7px 0;color:var(--muted)}
+  .bar{height:12px;background:rgba(255,255,255,.06);border-radius:6px;overflow:hidden}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent));
+         border-radius:6px;transition:width .5s}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
+  th{color:var(--muted);font-weight:600}
+  .pipe{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px}
+  .pipe span{background:rgba(25,181,230,.1);border:1px solid rgba(25,181,230,.35);
+             padding:6px 11px;border-radius:999px}
+  .pipe b{color:var(--accent)}
+  .note{color:var(--muted);font-size:13px;line-height:1.6}
+  .err{color:#ff8a7a;font-size:14px;margin-top:10px;white-space:pre-wrap}
+  .full{grid-column:1/-1}
+  footer{max-width:1280px;margin:0 auto;padding:0 32px 36px;color:var(--muted);font-size:13px;line-height:1.6}
+</style>
+</head>
+<body>
+<header>
+  <span class="badge">COMP-460 · PARALLEL &amp; DISTRIBUTED COMPUTING · CCP</span>
+  <h1>FloodVision <span>CUDA</span></h1>
+  <p class="sub">GPU-accelerated intelligent image processing for rapid flood-impact
+  screening of aerial and satellite imagery. A learned water-score model, Otsu
+  thresholding, morphological cleanup and Sobel edge extraction run as seven CUDA
+  kernels — validated pixel-by-pixel against a CPU reference implementation.</p>
+</header>
+
+<main>
+  <section class="card">
+    <h2>1 · Input image</h2>
+    <div class="drop" id="drop">
+      <strong>Drop an aerial / satellite image</strong><br>
+      or click to choose (PNG / JPG)
+      <input type="file" id="file" accept="image/*" hidden>
+    </div>
+    <div class="row">
+      <button class="secondary" id="sampleBtn">Load sample scene</button>
+    </div>
+
+    <h2 style="margin-top:26px">2 · Processing options</h2>
+    <label>Threshold strategy</label>
+    <div class="seg" id="thrSeg">
+      <button data-mode="otsu" class="active">Otsu (auto)</button>
+      <button data-mode="trained">Trained</button>
+      <button data-mode="manual">Manual</button>
+    </div>
+    <label>Manual threshold: <span id="thrVal">130</span> / 255</label>
+    <input type="range" id="thrRange" min="0" max="255" value="130">
+    <label>CUDA block size (threads per block = block × block)</label>
+    <select id="blockSel">
+      <option value="8">8 × 8 = 64 threads</option>
+      <option value="16" selected>16 × 16 = 256 threads</option>
+      <option value="32">32 × 32 = 1024 threads</option>
+    </select>
+    <div class="row"><button id="runBtn" disabled>Run pipeline</button></div>
+    <div class="err" id="err"></div>
+    <p class="note" id="backendNote">Checking backend…</p>
+  </section>
+
+  <section class="card">
+    <h2>Result</h2>
+    <div class="tabs" id="tabs">
+      <button data-view="original">Original</button>
+      <button data-view="overlay" class="active">Flood overlay</button>
+      <button data-view="mask">Flood mask</button>
+      <button data-view="score">Water score</button>
+      <button data-view="edges">Sobel edges</button>
+      <button data-view="blurred">Gaussian blur</button>
+    </div>
+    <div class="viewer" id="viewer">
+      <div class="placeholder">Load the sample scene or upload an image,<br>
+      then run the pipeline to highlight candidate flooded regions.</div>
+    </div>
+    <div class="stats" id="stats"></div>
+    <h2 style="margin-top:24px">Per-stage execution time</h2>
+    <div id="bars"><p class="note">Stage timings (kernel time vs transfer time) appear here after a run.</p></div>
+  </section>
+
+  <section class="card full">
+    <h2>Processing pipeline — seven CUDA kernels</h2>
+    <div class="pipe">
+      <span><b>1</b> Gaussian blur · shared-memory tile + halo</span> →
+      <span><b>2</b> Learned water score · constant-memory weights</span> →
+      <span><b>3</b> Histogram · privatised shared atomics</span> →
+      <span><b>4</b> Otsu threshold</span> →
+      <span><b>5</b> Threshold mask</span> →
+      <span><b>6</b> Majority cleanup · shared tile</span> →
+      <span><b>7</b> Sobel edges + fused overlay</span>
+    </div>
+    <p class="note" style="margin-top:14px">Blue overlay = candidate flooded region for human
+    review. Yellow = strong structural edges (roads / boundaries) outside the flood mask.
+    This is a screening aid, not an automated disaster decision — a human reviewer stays in the loop.</p>
+  </section>
+
+  <section class="card">
+    <h2>Trained model (held-out test)</h2>
+    <div id="modelBox"><p class="note">Loading model metrics…</p></div>
+  </section>
+
+  <section class="card">
+    <h2>Scaling benchmark</h2>
+    <div id="benchBox"><p class="note">Loading benchmark…</p></div>
+  </section>
+</main>
+
+<footer>
+  FloodVision CUDA · PAF-IAST, School of Computing Sciences · COMP-460 CCP.
+  CPU reference and CUDA implementation share identical mathematics; GPU runs report
+  kernel time separately from host↔device transfer time.
+</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+let imageData = null, result = null, thrMode = "otsu", view = "overlay";
+
+function setImage(dataUrl){
+  imageData = dataUrl;
+  $("runBtn").disabled = false;
+  $("viewer").innerHTML = `<img src="${dataUrl}" alt="Input image">`;
+}
+$("drop").onclick = () => $("file").click();
+$("file").onchange = e => {
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader(); r.onload = () => setImage(r.result); r.readAsDataURL(f);
+};
+["dragover","dragleave","drop"].forEach(ev =>
+  $("drop").addEventListener(ev, e => {
+    e.preventDefault();
+    $("drop").classList.toggle("over", ev === "dragover");
+    if(ev === "drop" && e.dataTransfer.files[0]){
+      const r = new FileReader();
+      r.onload = () => setImage(r.result);
+      r.readAsDataURL(e.dataTransfer.files[0]);
+    }
+  }));
+$("sampleBtn").onclick = async () => {
+  const d = await (await fetch("/api/sample")).json();
+  setImage(d.image_base64);
+};
+$("thrSeg").querySelectorAll("button").forEach(b => b.onclick = () => {
+  thrMode = b.dataset.mode;
+  $("thrSeg").querySelectorAll("button").forEach(x => x.classList.toggle("active", x === b));
+});
+$("thrRange").oninput = e => $("thrVal").textContent = e.target.value;
+$("tabs").querySelectorAll("button").forEach(b => b.onclick = () => {
+  view = b.dataset.view;
+  $("tabs").querySelectorAll("button").forEach(x => x.classList.toggle("active", x === b));
+  showView();
+});
+function showView(){
+  if(!result) return;
+  const src = view === "original" ? result.original : result.images[view];
+  $("viewer").innerHTML = `<img src="${src}" alt="${view}">`;
+}
+const STAGE_LABELS = {h2d:"Host → Device", blur:"Gaussian blur", score:"Water score",
+  hist:"Histogram", hist_otsu:"Histogram + Otsu", threshold:"Threshold",
+  majority:"Majority cleanup", sobel:"Sobel edges", overlay:"Overlay",
+  d2h:"Device → Host"};
+$("runBtn").onclick = async () => {
+  $("err").textContent = ""; $("runBtn").disabled = true; $("runBtn").textContent = "Processing…";
+  try{
+    const resp = await fetch("/api/process", {method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({image_base64:imageData, threshold_mode:thrMode,
+        threshold: thrMode === "trained" ? undefined : Number($("thrRange").value),
+        block: Number($("blockSel").value)})});
+    const d = await resp.json();
+    if(!resp.ok) throw new Error(d.error || "Processing failed");
+    result = d; showView();
+    const stats = [
+      [d.flood_percent.toFixed(2) + "%", "Candidate flood area"],
+      [d.threshold, "Threshold used"],
+      [d.times_ms.total.toFixed(2) + " ms", d.backend === "cuda" ? "GPU end-to-end" : "CPU total"],
+      [d.throughput_mp_per_s.toFixed(2), "Megapixels / second"],
+      [d.backend.toUpperCase(), d.device],
+    ];
+    if(d.speedup_end_to_end) stats.push([d.speedup_end_to_end.toFixed(1) + "×", "Speedup vs CPU (end-to-end)"]);
+    if(d.validation) stats.push([d.validation.mask_agreement_percent.toFixed(3) + "%",
+                                 "Mask agreement CPU vs GPU"]);
+    $("stats").innerHTML = stats.map(([v,k]) =>
+      `<div class="stat"><div class="v">${v}</div><div class="k">${k}</div></div>`).join("");
+    const stages = Object.entries(d.times_ms)
+      .filter(([k]) => STAGE_LABELS[k]);
+    const max = Math.max(...stages.map(([,v]) => v), 0.001);
+    $("bars").innerHTML = stages.map(([k,v]) =>
+      `<div class="bar-row"><span>${STAGE_LABELS[k]}</span>
+       <div class="bar"><i style="width:${Math.max(1.5, v/max*100)}%"></i></div>
+       <span>${v.toFixed(3)} ms</span></div>`).join("");
+  }catch(e){ $("err").textContent = e.message; }
+  $("runBtn").disabled = false; $("runBtn").textContent = "Run pipeline";
+};
+
+(async () => {
+  const d = await (await fetch("/api/model")).json();
+  const m = d.model, t = m.metrics.test_trained_threshold, o = m.metrics.test_otsu;
+  $("backendNote").textContent = d.cuda_binary_found
+    ? "CUDA binary detected — runs execute on the GPU and report per-kernel timings."
+    : "No CUDA binary found on this machine — runs use the identical CPU reference pipeline. Build with nvcc (see README) to enable GPU execution.";
+  $("modelBox").innerHTML = `
+    <table>
+      <tr><th>Metric (test split)</th><th>Trained thr.</th><th>Otsu auto</th></tr>
+      <tr><td>Mean IoU</td><td>${t.mean_iou.toFixed(4)}</td><td>${o.mean_iou.toFixed(4)}</td></tr>
+      <tr><td>Mean Dice</td><td>${t.mean_dice.toFixed(4)}</td><td>${o.mean_dice.toFixed(4)}</td></tr>
+      <tr><td>Precision</td><td>${t.precision.toFixed(4)}</td><td>${o.precision.toFixed(4)}</td></tr>
+      <tr><td>Recall</td><td>${t.recall.toFixed(4)}</td><td>${o.recall.toFixed(4)}</td></tr>
+      <tr><td>Pixel accuracy</td><td>${t.pixel_accuracy.toFixed(4)}</td><td>${o.pixel_accuracy.toFixed(4)}</td></tr>
+    </table>
+    <p class="note">Logistic water-score model trained on ${m.dataset.training_pixels.toLocaleString()}
+    labelled pixels (${m.dataset.train} train / ${m.dataset.val} validation / ${m.dataset.test} test scenes).
+    Learned weights are loaded into CUDA constant memory.</p>`;
+  const b = await (await fetch("/api/benchmark")).json();
+  if(b.rows.length){
+    $("benchBox").innerHTML = `<table>
+      <tr><th>Image</th><th>Backend</th><th>Block</th><th>Kernel</th><th>End-to-end</th><th>Speedup</th></tr>
+      ${b.rows.map(r => `<tr><td>${r.width}×${r.height}</td><td>${r.backend}</td>
+        <td>${r.block}×${r.block}</td><td>${r.kernel_ms} ms</td>
+        <td>${r.end_to_end_ms} ms</td><td>${r.speedup_end_to_end}×</td></tr>`).join("")}
+      </table>
+      <p class="note">Generated by tools/benchmark.py. GPU rows appear after running the
+      benchmark on a CUDA machine (lab PC or Colab).</p>`;
+  } else {
+    $("benchBox").innerHTML = `<p class="note">Run <code>python tools/benchmark.py</code> to generate the scaling table.</p>`;
+  }
+})();
+</script>
+</body>
+</html>
