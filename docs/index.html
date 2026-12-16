@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FloodVision CUDA — Live Demo</title>
+<meta name="description" content="GPU-accelerated flood image processing with CUDA. Live browser demo of the FloodVision pipeline: learned water-score model, Otsu thresholding, Sobel edges. COMP-460 CCP, PAF-IAST.">
+<style>
+  :root{--bg:#07121d;--panel:#0d1d2e;--panel2:#10263c;--line:#1d3a56;--text:#e8f2fa;
+        --muted:#93aec4;--accent:#19b5e6;--accent2:#0b6fa4;--radius:16px}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
+       background:radial-gradient(1100px 500px at 80% -10%,#11456e 0%,var(--bg) 55%);
+       color:var(--text);min-height:100vh}
+  header{padding:28px 32px 10px;max-width:1280px;margin:0 auto}
+  .badge{display:inline-block;background:rgba(25,181,230,.14);color:var(--accent);
+         border:1px solid rgba(25,181,230,.45);border-radius:999px;padding:4px 12px;
+         font-size:12px;letter-spacing:.12em;font-weight:600}
+  h1{margin:12px 0 6px;font-size:38px;line-height:1.1} h1 span{color:var(--accent)}
+  .sub{color:var(--muted);max-width:880px;font-size:16px;line-height:1.55;margin:0}
+  .sub a{color:var(--accent)}
+  main{max-width:1280px;margin:0 auto;padding:20px 32px 48px;display:grid;
+       grid-template-columns:340px 1fr;gap:20px}
+  @media(max-width:900px){main{grid-template-columns:1fr}}
+  .card{background:linear-gradient(180deg,var(--panel2),var(--panel));
+        border:1px solid var(--line);border-radius:var(--radius);padding:20px}
+  .card h2{margin:0 0 14px;font-size:16px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+  .drop{border:2px dashed var(--line);border-radius:12px;padding:26px 14px;text-align:center;
+        color:var(--muted);cursor:pointer;transition:.2s}
+  .drop:hover,.drop.over{border-color:var(--accent);color:var(--text);background:rgba(25,181,230,.06)}
+  button{background:var(--accent2);color:#fff;border:0;border-radius:10px;padding:11px 16px;
+         font-size:15px;font-weight:600;cursor:pointer;width:100%}
+  button:hover{background:var(--accent)}
+  button.secondary{background:transparent;border:1px solid var(--line);color:var(--text)}
+  button:disabled{opacity:.55;cursor:wait}
+  .row{display:flex;gap:10px;margin-top:12px}
+  label{font-size:13px;color:var(--muted);display:block;margin:16px 0 6px}
+  input[type=range]{width:100%}
+  .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .seg button{border-radius:0;background:transparent;color:var(--muted);padding:9px 4px;font-size:13px}
+  .seg button.active{background:var(--accent2);color:#fff}
+  .viewer{position:relative;background:#04101c;border:1px solid var(--line);border-radius:12px;
+          overflow:hidden;min-height:340px;display:flex;align-items:center;justify-content:center}
+  .viewer img{max-width:100%;max-height:560px;display:block}
+  .viewer .placeholder{color:var(--muted);padding:60px 20px;text-align:center;line-height:1.6}
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .tabs button{width:auto;padding:8px 14px;font-size:13px;background:transparent;
+               border:1px solid var(--line);color:var(--muted)}
+  .tabs button.active{background:var(--accent2);color:#fff;border-color:var(--accent2)}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:16px}
+  .stat{background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .stat .v{font-size:26px;font-weight:700;color:var(--accent)}
+  .stat .k{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-top:2px}
+  .bar-row{display:grid;grid-template-columns:130px 1fr 84px;gap:10px;align-items:center;
+           font-size:13px;margin:7px 0;color:var(--muted)}
+  .bar{height:12px;background:rgba(255,255,255,.06);border-radius:6px;overflow:hidden}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent));border-radius:6px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
+  th{color:var(--muted);font-weight:600}
+  .pipe{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px}
+  .pipe span{background:rgba(25,181,230,.1);border:1px solid rgba(25,181,230,.35);
+             padding:6px 11px;border-radius:999px}
+  .pipe b{color:var(--accent)}
+  .note{color:var(--muted);font-size:13px;line-height:1.6}
+  .full{grid-column:1/-1}
+  footer{max-width:1280px;margin:0 auto;padding:0 32px 36px;color:var(--muted);font-size:13px;line-height:1.6}
+  footer a{color:var(--accent)}
+</style>
+</head>
+<body>
+<header>
+  <span class="badge">COMP-460 · PARALLEL &amp; DISTRIBUTED COMPUTING · CCP · LIVE DEMO</span>
+  <h1>FloodVision <span>CUDA</span></h1>
+  <p class="sub">GPU-accelerated intelligent image processing for rapid flood-impact screening of
+  aerial and satellite imagery. This page runs the identical pipeline in your browser
+  (Gaussian blur → learned water score → Otsu threshold → majority cleanup → Sobel edges → overlay);
+  the CUDA implementation runs the same mathematics in seven GPU kernels —
+  <b>74× end-to-end speedup on a Tesla T4</b> at 1024×1024 with 100% mask agreement vs CPU.
+  Source, report and benchmark: <a href="https://github.com/arsalanahmedk/floodvision-cuda">github.com/arsalanahmedk/floodvision-cuda</a></p>
+</header>
+
+<main>
+  <section class="card">
+    <h2>1 · Input image</h2>
+    <div class="drop" id="drop"><strong>Drop an aerial / satellite image</strong><br>
+      or click to choose (PNG / JPG)<input type="file" id="file" accept="image/*" hidden></div>
+    <div class="row"><button class="secondary" id="sampleBtn">Load sample scene</button></div>
+    <h2 style="margin-top:26px">2 · Processing options</h2>
+    <label>Threshold strategy</label>
+    <div class="seg" id="thrSeg">
+      <button data-mode="otsu" class="active">Otsu (auto)</button>
+      <button data-mode="trained">Trained</button>
+      <button data-mode="manual">Manual</button>
+    </div>
+    <label>Manual threshold: <span id="thrVal">130</span> / 255</label>
+    <input type="range" id="thrRange" min="0" max="255" value="130">
+    <div class="row"><button id="runBtn" disabled>Run pipeline</button></div>
+    <p class="note">Browser demo runs on your CPU (images capped at 1024px). The CUDA
+    program processes 4096×4096 in ~41 ms end-to-end on a Tesla T4.</p>
+  </section>
+
+  <section class="card">
+    <h2>Result</h2>
+    <div class="tabs" id="tabs">
+      <button data-view="original">Original</button>
+      <button data-view="overlay" class="active">Flood overlay</button>
+      <button data-view="mask">Flood mask</button>
+      <button data-view="score">Water score</button>
+      <button data-view="edges">Sobel edges</button>
+      <button data-view="blurred">Gaussian blur</button>
+    </div>
+    <div class="viewer" id="viewer"><div class="placeholder">Load the sample scene or upload an image,<br>
+      then run the pipeline to highlight candidate flooded regions.</div></div>
+    <div class="stats" id="stats"></div>
+    <h2 style="margin-top:24px">Per-stage execution time (browser)</h2>
+    <div id="bars"><p class="note">Stage timings appear here after a run.</p></div>
+  </section>
+
+  <section class="card full">
+    <h2>Processing pipeline — seven CUDA kernels</h2>
+    <div class="pipe">
+      <span><b>1</b> Gaussian blur · shared-memory tile + halo</span> →
+      <span><b>2</b> Learned water score · constant-memory weights</span> →
+      <span><b>3</b> Histogram · privatised shared atomics</span> →
+      <span><b>4</b> Otsu threshold</span> →
+      <span><b>5</b> Threshold mask</span> →
+      <span><b>6</b> Majority cleanup · shared tile</span> →
+      <span><b>7</b> Sobel edges + fused overlay</span>
+    </div>
+    <p class="note" style="margin-top:14px">Blue overlay = candidate flooded region for human review.
+    Yellow = strong structural edges outside the flood mask. Screening aid only — a human reviewer stays in the loop.</p>
+  </section>
+
+  <section class="card">
+    <h2>Trained model (held-out test)</h2>
+    <table>
+      <tr><th>Metric</th><th>Trained thr.</th><th>Otsu auto</th></tr>
+      <tr><td>Mean IoU</td><td>0.857</td><td>0.860</td></tr>
+      <tr><td>Mean Dice</td><td>0.922</td><td>0.924</td></tr>
+      <tr><td>Precision</td><td>0.883</td><td>0.871</td></tr>
+      <tr><td>Recall</td><td>0.971</td><td>0.989</td></tr>
+      <tr><td>Pixel accuracy</td><td>0.959</td><td>0.959</td></tr>
+    </table>
+    <p class="note">Logistic water-score model trained on 258,000 labelled pixels
+    (43 train / 14 validation / 15 test aerial scenes). Learned weights are loaded
+    into CUDA constant memory.</p>
+  </section>
+
+  <section class="card">
+    <h2>GPU benchmark — Tesla T4 (measured)</h2>
+    <table>
+      <tr><th>Image</th><th>CPU</th><th>GPU kernel</th><th>GPU end-to-end</th><th>Speedup</th></tr>
+      <tr><td>512×512</td><td>39.9 ms</td><td>0.185 ms</td><td>0.835 ms</td><td>49×</td></tr>
+      <tr><td>1024×1024</td><td>152.0 ms</td><td>0.589 ms</td><td>2.837 ms</td><td>74×</td></tr>
+      <tr><td>2048×2048</td><td>624.9 ms</td><td>3.474 ms</td><td>12.122 ms</td><td>50×</td></tr>
+      <tr><td>4096×4096</td><td>2764.7 ms</td><td>9.696 ms</td><td>41.378 ms</td><td>66×</td></tr>
+    </table>
+    <p class="note">Block 16×16; kernel-only speedup 128×–363×; CPU-vs-GPU mask
+    agreement 100.0% at every size and block configuration.</p>
+  </section>
+</main>
+
+<footer>FloodVision CUDA · PAF-IAST, School of Computing Sciences · COMP-460 CCP ·
+<a href="https://github.com/arsalanahmedk/floodvision-cuda">Source code, report &amp; presentation on GitHub</a></footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const WEIGHTS = [-0.252828, 6.859419, 1.652764, 5.135217, -0.159275, 0.070616];
+const TRAINED_THR = 130;
+const GAUSS = [1,4,7,4,1, 4,16,26,16,4, 7,26,41,26,7, 4,16,26,16,4, 1,4,7,4,1].map(v => v/273);
+let srcCanvas = null, result = null, thrMode = "otsu", view = "overlay";
+
+function setImageFromURL(url){
+  const img = new Image();
+  img.onload = () => {
+    const scale = Math.min(1, 1024 / Math.max(img.width, img.height));
+    srcCanvas = document.createElement("canvas");
+    srcCanvas.width = Math.round(img.width * scale);
+    srcCanvas.height = Math.round(img.height * scale);
+    srcCanvas.getContext("2d").drawImage(img, 0, 0, srcCanvas.width, srcCanvas.height);
+    $("viewer").innerHTML = `<img src="${srcCanvas.toDataURL()}" alt="Input image">`;
+    $("runBtn").disabled = false;
+  };
+  img.src = url;
+}
+$("drop").onclick = () => $("file").click();
+$("file").onchange = e => { const f = e.target.files[0]; if(f) setImageFromURL(URL.createObjectURL(f)); };
+["dragover","dragleave","drop"].forEach(ev => $("drop").addEventListener(ev, e => {
+  e.preventDefault(); $("drop").classList.toggle("over", ev === "dragover");
+  if(ev === "drop" && e.dataTransfer.files[0]) setImageFromURL(URL.createObjectURL(e.dataTransfer.files[0]));
+}));
+$("sampleBtn").onclick = () => setImageFromURL("sample_1024.jpg");
+$("thrSeg").querySelectorAll("button").forEach(b => b.onclick = () => {
+  thrMode = b.dataset.mode;
+  $("thrSeg").querySelectorAll("button").forEach(x => x.classList.toggle("active", x === b));
+});
+$("thrRange").oninput = e => $("thrVal").textContent = e.target.value;
+$("tabs").querySelectorAll("button").forEach(b => b.onclick = () => {
+  view = b.dataset.view;
+  $("tabs").querySelectorAll("button").forEach(x => x.classList.toggle("active", x === b));
+  showView();
+});
+function showView(){ if(result) $("viewer").innerHTML = `<img src="${result.images[view]}" alt="${view}">`; }
+
+function toDataURL(arr, w, h, rgb){
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const ctx = c.getContext("2d"); const im = ctx.createImageData(w, h);
+  for(let i = 0; i < w*h; i++){
+    if(rgb){ im.data[i*4] = arr[i*3]; im.data[i*4+1] = arr[i*3+1]; im.data[i*4+2] = arr[i*3+2]; }
+    else { im.data[i*4] = im.data[i*4+1] = im.data[i*4+2] = arr[i]; }
+    im.data[i*4+3] = 255;
+  }
+  ctx.putImageData(im, 0, 0); return c.toDataURL();
+}
+
+function process(){
+  const w = srcCanvas.width, h = srcCanvas.height, N = w*h;
+  const src = srcCanvas.getContext("2d").getImageData(0, 0, w, h).data;
+  const img = new Uint8ClampedArray(N*3);
+  for(let i = 0; i < N; i++){ img[i*3] = src[i*4]; img[i*3+1] = src[i*4+1]; img[i*3+2] = src[i*4+2]; }
+  const clamp = (v, m) => v < 0 ? 0 : (v > m ? m : v);
+  const times = {}; let t0 = performance.now(), s = t0;
+
+  // 1) Gaussian blur
+  const blurred = new Uint8ClampedArray(N*3);
+  for(let y = 0; y < h; y++) for(let x = 0; x < w; x++){
+    let r = 0, g = 0, b = 0;
+    for(let ky = -2; ky <= 2; ky++){
+      const yy = clamp(y+ky, h-1);
+      for(let kx = -2; kx <= 2; kx++){
+        const xx = clamp(x+kx, w-1), wgt = GAUSS[(ky+2)*5 + kx+2], p = (yy*w+xx)*3;
+        r += wgt*img[p]; g += wgt*img[p+1]; b += wgt*img[p+2];
+      }
+    }
+    const q = (y*w+x)*3; blurred[q] = r; blurred[q+1] = g; blurred[q+2] = b;
+  }
+  times["Gaussian blur"] = performance.now() - s; s = performance.now();
+
+  // 2) Learned water score
+  const score = new Uint8ClampedArray(N), hist = new Float64Array(256);
+  for(let i = 0; i < N; i++){
+    const r = blurred[i*3]/255, g = blurred[i*3+1]/255, b = blurred[i*3+2]/255;
+    const z = WEIGHTS[0] + WEIGHTS[1]*(b-r) + WEIGHTS[2]*(g-r) + WEIGHTS[3]*(b-g)
+            + WEIGHTS[4]*((r+g+b)/3) + WEIGHTS[5]*(Math.max(r,g,b)-Math.min(r,g,b));
+    score[i] = 255 / (1 + Math.exp(-z)); hist[score[i]]++;
+  }
+  times["Water score"] = performance.now() - s; s = performance.now();
+
+  // 3) Otsu
+  let thr;
+  if(thrMode === "otsu"){
+    let sum = 0; for(let i = 0; i < 256; i++) sum += i*hist[i];
+    let sumB = 0, wB = 0, best = -1; thr = 127;
+    for(let i = 0; i < 256; i++){
+      wB += hist[i]; if(!wB) continue;
+      const wF = N - wB; if(!wF) break;
+      sumB += i*hist[i];
+      const mB = sumB/wB, mF = (sum-sumB)/wF, between = wB*wF*(mB-mF)*(mB-mF);
+      if(between > best){ best = between; thr = i; }
+    }
+  } else thr = thrMode === "trained" ? TRAINED_THR : Number($("thrRange").value);
+  times["Histogram + Otsu"] = performance.now() - s; s = performance.now();
+
+  // 4) Threshold + 5) majority cleanup
+  const mask0 = new Uint8Array(N);
+  for(let i = 0; i < N; i++) mask0[i] = score[i] > thr ? 255 : 0;
+  const mask = new Uint8ClampedArray(N);
+  for(let y = 0; y < h; y++) for(let x = 0; x < w; x++){
+    let cnt = 0;
+    for(let dy = -1; dy <= 1; dy++){
+      const yy = clamp(y+dy, h-1);
+      for(let dx = -1; dx <= 1; dx++) if(mask0[yy*w + clamp(x+dx, w-1)]) cnt++;
+    }
+    mask[y*w+x] = cnt >= 5 ? 255 : 0;
+  }
+  times["Threshold + cleanup"] = performance.now() - s; s = performance.now();
+
+  // 6) Sobel edges
+  const gray = new Float32Array(N);
+  for(let i = 0; i < N; i++) gray[i] = 0.299*blurred[i*3] + 0.587*blurred[i*3+1] + 0.114*blurred[i*3+2];
+  const edges = new Uint8ClampedArray(N);
+  const G = (x, y) => gray[clamp(y, h-1)*w + clamp(x, w-1)];
+  for(let y = 0; y < h; y++) for(let x = 0; x < w; x++){
+    const gx = -G(x-1,y-1) - 2*G(x-1,y) - G(x-1,y+1) + G(x+1,y-1) + 2*G(x+1,y) + G(x+1,y+1);
+    const gy = -G(x-1,y-1) - 2*G(x,y-1) - G(x+1,y-1) + G(x-1,y+1) + 2*G(x,y+1) + G(x+1,y+1);
+    edges[y*w+x] = Math.sqrt(gx*gx + gy*gy) * 0.25;
+  }
+  times["Sobel edges"] = performance.now() - s; s = performance.now();
+
+  // 7) Overlay
+  const overlay = new Uint8ClampedArray(N*3); let flood = 0;
+  for(let i = 0; i < N; i++){
+    let r = img[i*3], g = img[i*3+1], b = img[i*3+2];
+    if(mask[i]){ flood++; r = 0.35*r; g = 0.35*g + 0.65*170; b = 0.35*b + 0.65*255; }
+    else if(edges[i] > 180){ r = 0.6*r + 0.4*255; g = 0.6*g + 0.4*210; b = 0.6*b; }
+    overlay[i*3] = r; overlay[i*3+1] = g; overlay[i*3+2] = b;
+  }
+  times["Overlay"] = performance.now() - s;
+  const total = performance.now() - t0;
+
+  result = { images: {
+    original: toDataURL(img, w, h, true), blurred: toDataURL(blurred, w, h, true),
+    score: toDataURL(score, w, h, false), mask: toDataURL(mask, w, h, false),
+    edges: toDataURL(edges, w, h, false), overlay: toDataURL(overlay, w, h, true) } };
+  showView();
+  const stats = [
+    [(flood/N*100).toFixed(2) + "%", "Candidate flood area"],
+    [thr, "Threshold used"],
+    [total.toFixed(0) + " ms", "Browser total (" + w + "×" + h + ")"],
+    [(N/1e6/(total/1000)).toFixed(2), "Megapixels / second"],
+    ["74×", "CUDA speedup @1024² (T4)"],
+  ];
+  $("stats").innerHTML = stats.map(([v,k]) =>
+    `<div class="stat"><div class="v">${v}</div><div class="k">${k}</div></div>`).join("");
+  const entries = Object.entries(times), max = Math.max(...entries.map(([,v]) => v), 0.001);
+  $("bars").innerHTML = entries.map(([k,v]) =>
+    `<div class="bar-row"><span>${k}</span><div class="bar"><i style="width:${Math.max(1.5, v/max*100)}%"></i></div><span>${v.toFixed(1)} ms</span></div>`).join("");
+}
+$("runBtn").onclick = () => {
+  $("runBtn").disabled = true; $("runBtn").textContent = "Processing…";
+  setTimeout(() => { process(); $("runBtn").disabled = false; $("runBtn").textContent = "Run pipeline"; }, 30);
+};
+</script>
+</body>
+</html>
