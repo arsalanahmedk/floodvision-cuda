@@ -465,6 +465,23 @@ select{background:#fff;color:var(--ink);border-color:var(--line)}
 @media(max-width:1020px){.pipe-flow{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:620px){.pstage{padding:22px 16px}.pstage p{min-height:0;font-size:13.5px}
   .pstage h4{font-size:16px}.pstage .pnum{left:84px;top:22px}}
+
+/* --- Final polish: meta, legend, mobile --- */
+.up-meta{min-width:0}
+.up-meta span{white-space:normal;overflow:visible;text-overflow:clip}
+.pipe-io{flex-wrap:nowrap;gap:10px}
+.pipe-io .io{font-size:13.5px;white-space:nowrap}
+@media(max-width:1100px){.pipe-io{flex-wrap:wrap}.pipe-io .io{white-space:normal}}
+@media(max-width:640px){
+  .pipe-flow{grid-template-columns:repeat(2,1fr);gap:12px}
+  .pstage{padding:18px 14px}
+  .pstage .pdot{width:46px;height:46px;border-radius:14px;margin-bottom:14px}
+  .pstage .pnum{left:70px;top:18px}
+  .logo{font-size:15px}
+  .nav-cta{padding:10px 14px;font-size:13.5px}
+  .bento .card{overflow-x:auto}
+  .bento table{min-width:520px}
+}
 </style>
 </head>
 <body>
@@ -537,8 +554,8 @@ select{background:#fff;color:var(--ink);border-color:var(--line)}
         <h3 style="margin-top:30px"><span class="n">2</span>Processing options</h3>
         <label>Threshold strategy</label>
         <div class="seg" id="thrSeg">
-          <button data-mode="otsu" class="active">Otsu (auto)</button>
-          <button data-mode="trained">Trained</button>
+          <button data-mode="otsu">Otsu (auto)</button>
+          <button data-mode="trained" class="active">Trained</button>
           <button data-mode="manual">Manual</button>
         </div>
         <label>Manual threshold: <span id="thrVal">150</span> / 255</label>
