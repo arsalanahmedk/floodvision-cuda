@@ -357,7 +357,7 @@ footer{margin-top:118px;border-top:1px solid var(--line);padding:40px 0 52px;col
     </div>
     <div class="hero-stats">
       <div class="hstat"><div class="v">74<em>×</em></div><div class="k">GPU speedup</div></div>
-      <div class="hstat"><div class="v">0.86</div><div class="k">Test IoU</div></div>
+      <div class="hstat"><div class="v">0.20</div><div class="k">Real test IoU</div></div>
       <div class="hstat"><div class="v">100<em>%</em></div><div class="k">CPU–GPU agreement</div></div>
       <div class="hstat"><div class="v">41<em>ms</em></div><div class="k">4096² end-to-end</div></div>
     </div>
@@ -366,7 +366,7 @@ footer{margin-top:118px;border-top:1px solid var(--line);padding:40px 0 52px;col
     <div class="frame"><img src="hero_overlay.jpg" alt="Aerial scene with candidate flooded regions highlighted in blue"></div>
     <div class="chip chip-gpu">Tesla T4 · kernel <b>0.59 ms</b></div>
     <div class="chip chip-flood"><span class="dot" style="background:#22a8ee"></span>
-      <span>Candidate flood region<small>20.26% of scene · human review</small></span></div>
+      <span>Candidate flood region<small>17.17% predicted · 13.98% true flood</small></span></div>
   </div>
 </header>
 <div class="wrap"><div class="marquee" aria-hidden="true"><div class="marquee-track"><span>CUDA C++</span><span>7 GPU kernels</span><span>Shared-memory tiling</span><span>Constant memory</span><span>Otsu thresholding</span><span>Sobel edges</span><span>Trained water-score model</span><span>Tesla T4 · 74× speedup</span><span>100% CPU–GPU agreement</span><span>Pinned host buffers</span><span>Coalesced access</span><span>Privatised histogram</span><span>CUDA C++</span><span>7 GPU kernels</span><span>Shared-memory tiling</span><span>Constant memory</span><span>Otsu thresholding</span><span>Sobel edges</span><span>Trained water-score model</span><span>Tesla T4 · 74× speedup</span><span>100% CPU–GPU agreement</span><span>Pinned host buffers</span><span>Coalesced access</span><span>Privatised histogram</span></div></div></div>
@@ -376,7 +376,7 @@ footer{margin-top:118px;border-top:1px solid var(--line);padding:40px 0 52px;col
     <div class="sec-head reveal">
       <span class="eyebrow">Live demo</span>
       <h2>Run the pipeline yourself</h2>
-      <p>Load the sample aerial scene or drop in your own image. This page runs the identical pipeline in your browser; the CUDA program runs the same mathematics on the GPU.</p>
+      <p>Load the real Sentinel-2 sample (India flood chip) or drop in your own image. This page runs the identical pipeline in your browser; the CUDA program runs the same mathematics on the GPU.</p>
     </div>
     <div class="demo">
       <div class="card reveal">
@@ -404,8 +404,8 @@ footer{margin-top:118px;border-top:1px solid var(--line);padding:40px 0 52px;col
           <button data-mode="trained">Trained</button>
           <button data-mode="manual">Manual</button>
         </div>
-        <label>Manual threshold: <span id="thrVal">130</span> / 255</label>
-        <input type="range" id="thrRange" min="0" max="255" value="130">
+        <label>Manual threshold: <span id="thrVal">150</span> / 255</label>
+        <input type="range" id="thrRange" min="0" max="255" value="150">
         
         <button class="btn btn-primary full-btn" id="runBtn" disabled>Run pipeline</button>
         <div class="err" id="err"></div>
@@ -439,7 +439,7 @@ footer{margin-top:118px;border-top:1px solid var(--line);padding:40px 0 52px;col
       <p>Every stage is a purpose-built kernel: shared-memory tiling with halos, privatised
       histograms, constant-memory model weights and coalesced global access throughout.</p>
     </div>
-    <div class="pipe-panel reveal"><div class="pipe-flow"><div class="pstage"><span class="pnum">1</span><div class="pdot"><svg width="27" height="27" viewBox="0 0 24 24" fill="none"><path d="M4 7h16M4 12h16M4 17h16" stroke="#5fc4ff" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="12" r="3.2" fill="#00d9b5"/></svg></div><h4>Gaussian blur</h4><p>5×5 filter · shared-memory tile + 2px halo</p><span class="kernel">blurKernel</span></div><div class="pstage"><span class="pnum">2</span><div class="pdot"><svg width="27" height="27" viewBox="0 0 24 24" fill="none"><path d="M3 15c2.2 0 2.2 1.8 4.5 1.8S9.7 15 12 15s2.2 1.8 4.5 1.8S18.7 15 21 15" stroke="#5fc4ff" stroke-width="2.2" stroke-linecap="round" fill="none"/><path d="M3 9.5c2.2 0 2.2 1.8 4.5 1.8S9.7 9.5 12 9.5s2.2 1.8 4.5 1.8 2.2-1.8 4.5-1.8" stroke="#00d9b5" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg></div><h4>Water score</h4><p>Learned logistic model · constant-memory weights</p><span class="kernel">scoreKernel</span></div><div class="pstage"><span class="pnum">3</span><div class="pdot"><svg width="27" height="27" viewBox="0 0 24 24" fill="none"><path d="M5 20V10M10 20V4M15 20v-8M20 20V7" stroke="#5fc4ff" stroke-width="2.6" stroke-linecap="round"/></svg></div><h4>Histogram</h4><p>Privatised per-block · shared-memory atomics</p><span class="kernel">histKernel</span></div><div class="pstage"><span class="pnum">4</span><div class="pdot"><svg width="27" height="27" viewBox="0 0 24 24" fill="none"><path d="M4 12h16" stroke="#00d9b5" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="3.5 3.5"/><circle cx="12" cy="12" r="3.4" fill="none" stroke="#5fc4ff" stroke-width="2.2"/></svg></div><h4>Otsu threshold</h4><p>Automatic bimodal threshold selection</p><span class="kernel">otsu (host)</span></div><div class="pstage"><span class="pnum">5</span><div class="pdot"><svg width="27" height="27" viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="3" fill="none" stroke="#5fc4ff" stroke-width="2.2"/><path d="M4 12h16M12 4v16" stroke="#00d9b5" stroke-width="2"/></svg></div><h4>Threshold mask</h4><p>Binary flood mask · score vs threshold</p><span class="kernel">thresholdKernel</span></div><div class="pstage"><span class="pnum">6</span><div class="pdot"><svg width="27" height="27" viewBox="0 0 24 24" fill="none"><path d="M5 5l5 5M19 5l-5 5M5 19l5-5M19 19l-5-5" stroke="#5fc4ff" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="12" r="2.6" fill="#00d9b5"/></svg></div><h4>Majority cleanup</h4><p>3×3 majority vote removes speckle</p><span class="kernel">majorityKernel</span></div><div class="pstage"><span class="pnum">7</span><div class="pdot"><svg width="27" height="27" viewBox="0 0 24 24" fill="none"><rect x="3.5" y="3.5" width="17" height="17" rx="4" fill="rgba(0,163,255,.35)" stroke="#5fc4ff" stroke-width="2"/><path d="M3.5 15c3-2.5 5.5 1.5 8.5-.5s5.5 1 8.5-1.5v7.5h-17z" fill="#00d9b5" opacity=".85"/></svg></div><h4>Sobel + overlay</h4><p>Edges fused with overlay + flood count</p><span class="kernel">sobel + overlay</span></div></div><div class="pipe-io"><span class="io"><i style="background:#8fb0cf"></i>Input · aerial / satellite RGB</span><span class="arrow">⟶</span><span class="io"><i style="background:#22a8ee"></i>Blue · candidate flood region</span><span class="io"><i style="background:#ffd166"></i>Yellow · structural edges</span><span class="arrow">⟶</span><span class="io"><i style="background:#00d9b5"></i>Output · flood % + overlay for review</span></div></div>
+    <div class="pipe-panel reveal"><div class="pipe-flow"><div class="pstage"><span class="pnum">1</span><div class="pdot"><svg width="27" height="27" viewBox="0 0 24 24" fill="none"><path d="M4 7h16M4 12h16M4 17h16" stroke="#5fc4ff" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="12" r="3.2" fill="#00d9b5"/></svg></div><h4>Gaussian blur</h4><p>5×5 filter · shared-memory tile + 2px halo</p><span class="kernel">blurKernel</span></div><div class="pstage"><span class="pnum">2</span><div class="pdot"><svg width="27" height="27" viewBox="0 0 24 24" fill="none"><path d="M3 15c2.2 0 2.2 1.8 4.5 1.8S9.7 15 12 15s2.2 1.8 4.5 1.8S18.7 15 21 15" stroke="#5fc4ff" stroke-width="2.2" stroke-linecap="round" fill="none"/><path d="M3 9.5c2.2 0 2.2 1.8 4.5 1.8S9.7 9.5 12 9.5s2.2 1.8 4.5 1.8 2.2-1.8 4.5-1.8" stroke="#00d9b5" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg></div><h4>Water score</h4><p>MLP24 · 13 rich-RGB+texture features · constant memory</p><span class="kernel">scoreKernel</span></div><div class="pstage"><span class="pnum">3</span><div class="pdot"><svg width="27" height="27" viewBox="0 0 24 24" fill="none"><path d="M5 20V10M10 20V4M15 20v-8M20 20V7" stroke="#5fc4ff" stroke-width="2.6" stroke-linecap="round"/></svg></div><h4>Histogram</h4><p>Privatised per-block · shared-memory atomics</p><span class="kernel">histKernel</span></div><div class="pstage"><span class="pnum">4</span><div class="pdot"><svg width="27" height="27" viewBox="0 0 24 24" fill="none"><path d="M4 12h16" stroke="#00d9b5" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="3.5 3.5"/><circle cx="12" cy="12" r="3.4" fill="none" stroke="#5fc4ff" stroke-width="2.2"/></svg></div><h4>Otsu threshold</h4><p>Automatic bimodal threshold selection</p><span class="kernel">otsu (host)</span></div><div class="pstage"><span class="pnum">5</span><div class="pdot"><svg width="27" height="27" viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="3" fill="none" stroke="#5fc4ff" stroke-width="2.2"/><path d="M4 12h16M12 4v16" stroke="#00d9b5" stroke-width="2"/></svg></div><h4>Threshold mask</h4><p>Binary flood mask · score vs threshold</p><span class="kernel">thresholdKernel</span></div><div class="pstage"><span class="pnum">6</span><div class="pdot"><svg width="27" height="27" viewBox="0 0 24 24" fill="none"><path d="M5 5l5 5M19 5l-5 5M5 19l5-5M19 19l-5-5" stroke="#5fc4ff" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="12" r="2.6" fill="#00d9b5"/></svg></div><h4>Majority cleanup</h4><p>3×3 majority vote ×2 removes speckle</p><span class="kernel">majorityKernel</span></div><div class="pstage"><span class="pnum">7</span><div class="pdot"><svg width="27" height="27" viewBox="0 0 24 24" fill="none"><rect x="3.5" y="3.5" width="17" height="17" rx="4" fill="rgba(0,163,255,.35)" stroke="#5fc4ff" stroke-width="2"/><path d="M3.5 15c3-2.5 5.5 1.5 8.5-.5s5.5 1 8.5-1.5v7.5h-17z" fill="#00d9b5" opacity=".85"/></svg></div><h4>Sobel + overlay</h4><p>Edges fused with overlay + flood count</p><span class="kernel">sobel + overlay</span></div></div><div class="pipe-io"><span class="io"><i style="background:#8fb0cf"></i>Input · aerial / satellite RGB</span><span class="arrow">⟶</span><span class="io"><i style="background:#22a8ee"></i>Blue · candidate flood region</span><span class="io"><i style="background:#ffd166"></i>Yellow · structural edges</span><span class="arrow">⟶</span><span class="io"><i style="background:#00d9b5"></i>Output · flood % + overlay for review</span></div></div>
   </section>
 
   <section class="block" id="results">
@@ -452,17 +452,18 @@ footer{margin-top:118px;border-top:1px solid var(--line);padding:40px 0 52px;col
     <div class="bento">
       <div class="card reveal">
         <h3>Trained model · held-out test</h3>
-        <div class="big-metric"><div class="v">0.86</div><div class="k">mean IoU on held-out test scenes (Otsu auto-threshold)</div></div>
+        <div class="big-metric"><div class="v">0.20</div><div class="k">mean IoU on held-out real test chips (valid 0.24)</div></div>
 <table>
-<tr><th>Metric</th><th>Trained thr.</th><th>Otsu auto</th></tr>
-<tr><td>Mean IoU</td><td>0.857</td><td class="hot">0.860</td></tr>
-<tr><td>Mean Dice</td><td>0.922</td><td class="hot">0.924</td></tr>
-<tr><td>Precision</td><td class="hot">0.883</td><td>0.871</td></tr>
-<tr><td>Recall</td><td>0.971</td><td class="hot">0.989</td></tr>
-<tr><td>Pixel accuracy</td><td>0.959</td><td>0.959</td></tr>
+<tr><th>Metric</th><th>Validation</th><th>Test</th></tr>
+<tr><td>Mean IoU</td><td>0.240</td><td class="hot">0.197</td></tr>
+<tr><td>Mean Dice</td><td>0.315</td><td class="hot">0.271</td></tr>
+<tr><td>Precision</td><td>0.275</td><td class="hot">0.253</td></tr>
+<tr><td>Recall</td><td>0.710</td><td class="hot">0.665</td></tr>
+<tr><td>Pixel accuracy</td><td>0.763</td><td class="hot">0.784</td></tr>
 </table>
-<p class="note">Logistic water-score model trained on 258,000 labelled pixels
-(43 train / 14 validation / 15 test aerial scenes). Learned weights load into CUDA constant memory.</p>
+<p class="note">MLP24 (13 rich-RGB + texture features) trained on real Sen1Floods11
+Sentinel-2 hand-labeled chips — official splits: 252 train / 89 validation / 90 test.
+RGB-only limit: an NDWI model using the NIR band reaches 0.572 test IoU (future work).</p>
       </div>
       <div class="card reveal">
         <h3>GPU benchmark · Tesla T4</h3>
@@ -493,8 +494,8 @@ const revealIO = new IntersectionObserver(es => es.forEach(e => {
 document.querySelectorAll(".reveal").forEach(el => revealIO.observe(el));
 
 const $ = id => document.getElementById(id);
-const WEIGHTS = [-0.252828, 6.859419, 1.652764, 5.135217, -0.159275, 0.070616];
-const TRAINED_THR = 130;
+const MLP = {"type": "mlp24_tanh", "mu": [0.04899336397647858, 0.037971705198287964, 0.011050939559936523, 0.3399653434753418, 0.08015962690114975, -0.021502727642655373, 0.10510176420211792, 0.02695954032242298, 0.0015187921235337853, -0.0002993862726725638, 5.241134567768313e-05, 0.00042385474080219865, 0.008942908607423306], "sd": [0.0752723440527916, 0.05647200718522072, 0.030603637918829918, 0.11088697612285614, 0.043801501393318176, 0.046931467950344086, 0.12271667271852493, 0.0508807897567749, 0.021477488800883293, 0.014170460402965546, 0.011417710222303867, 0.015034212730824947, 0.01223177183419466], "W1": [[-0.035964615643024445, -0.1251981109380722, 0.20007748901844025, -0.8489384055137634, -0.0788162350654602, -0.3756961226463318, 0.23738335072994232, 0.38775208592414856, -0.13632994890213013, -0.44615638256073, 0.037867654114961624, -0.0727706253528595, 0.0655202642083168, -0.868293046951294, 0.14856919646263123, 0.18367770314216614, -0.07496549189090729, -0.3414689600467682, -0.6761891841888428, -0.5350393056869507, -0.6579668521881104, -0.3379001319408417, -0.6070873141288757, 0.4934045970439911], [-0.04921931400895119, -0.3626568019390106, -0.37063008546829224, -0.9631077647209167, 0.023379433900117874, -0.09575845301151276, -0.30404916405677795, -0.1511961966753006, -0.34184664487838745, -0.48969829082489014, 0.3035450279712677, -0.25441932678222656, -0.026203878223896027, -0.34536412358283997, 0.027825770899653435, -0.12672068178653717, 0.42119815945625305, -0.06584221124649048, -0.5086362361907959, -0.1573966145515442, 0.5095089077949524, -0.6280903816223145, 0.09171631187200546, 0.3707689344882965], [0.17255257070064545, 0.8616259694099426, 0.3977912664413452, -0.18302176892757416, 0.3786141872406006, 0.44105154275894165, 0.10541360080242157, -0.012504306621849537, 0.14755336940288544, 0.1973542720079422, 0.3829954266548157, -0.9494144320487976, 0.26188573241233826, -0.4132767617702484, 0.08817967027425766, -0.3215462863445282, -0.26723968982696533, -0.6202152371406555, 0.5564668774604797, 0.5316985845565796, -0.3421097993850708, -0.35909411311149597, 0.3509942889213562, -0.18904505670070648], [-0.3998458683490753, -0.45507025718688965, 0.4238682687282562, 1.0614532232284546, -0.05395594611763954, 0.16000452637672424, 0.39207932353019714, 0.4084838032722473, 0.057661864906549454, 0.14500772953033447, -0.03167468681931496, 1.2222501039505005, 0.27412620186805725, -0.795015811920166, -0.927817702293396, 0.040891170501708984, 0.35891273617744446, 0.2964017689228058, 0.317172110080719, 1.0252299308776855, 0.3940920829772949, 0.015039757825434208, -0.2727366089820862, 0.6443321108818054], [-1.0166001319885254, 0.9727502465248108, -0.11206569522619247, 0.01560446061193943, 0.30987346172332764, -1.069791316986084, 0.457194060087204, 0.406479150056839, -0.35565298795700073, -0.011560230515897274, 0.16035296022891998, 0.65523362159729, 0.08707302063703537, -0.6523491740226746, -0.5007898807525635, 0.26453790068626404, -0.18213459849357605, -0.11398172378540039, -0.10679446160793304, -0.9314481616020203, 0.505615234375, -0.07547664642333984, 0.323670893907547, 0.35963255167007446], [0.47043007612228394, 0.36788758635520935, -0.1490565836429596, -1.3841307163238525, -0.3135315775871277, -0.0311188492923975, -1.0255851745605469, 0.2326676845550537, -0.42746585607528687, 0.04370424151420593, -0.39031073451042175, 1.0173101425170898, -0.1360282599925995, -0.9376813769340515, 0.8456531167030334, 0.7642471194267273, -0.15229785442352295, -0.1158798336982727, 0.0634922981262207, -0.5331684350967407, 1.0261709690093994, -0.45694929361343384, -0.04323674365878105, -0.12560978531837463], [0.2506074607372284, -0.30685344338417053, 0.21928586065769196, -0.3340940773487091, 0.7779867053031921, -0.0854121670126915, 0.27440300583839417, -0.10014554113149643, -0.16949471831321716, -0.07314252108335495, -0.2457047700881958, -0.2949802279472351, -0.2999463975429535, -0.5904660224914551, 0.5509665012359619, -0.3087387979030609, -0.2521835267543793, -0.038795508444309235, 0.7301139235496521, -0.14763091504573822, -0.13030849397182465, -0.08048255741596222, -0.5944181680679321, 0.390373170375824], [-0.15726791322231293, -0.31655073165893555, -0.13862940669059753, -0.7696499824523926, -0.20979613065719604, -0.1836201399564743, -0.14517855644226074, -0.3635070025920868, 0.46949532628059387, -0.3605077564716339, 0.0642688125371933, 0.2103395164012909, -0.20066052675247192, -0.7651976943016052, 0.3733157515525818, -0.21352611482143402, 0.3147536516189575, 0.01364433579146862, 0.284455806016922, 0.016469623893499374, 0.17160865664482117, -0.22128926217556, -0.712948739528656, 0.5709865689277649], [0.5230132341384888, -0.5102674961090088, -0.12197940796613693, 0.03925415128469467, 0.45756953954696655, 0.001666754367761314, -0.2236093431711197, 0.930478036403656, -0.5483219623565674, 0.407022088766098, 0.15991365909576416, 0.15257254242897034, 1.056086778640747, 0.1758456975221634, -0.5438329577445984, -0.7749179601669312, 0.3821167051792145, -0.31025221943855286, -0.3426593244075775, -0.3156742453575134, -0.5908169150352478, -0.7892465591430664, -0.3999820947647095, 0.19443045556545258], [0.08760999143123627, 0.7059763073921204, -0.6707446575164795, -0.4972008466720581, 0.027271896600723267, -0.09016839414834976, -0.32245856523513794, -0.3166581094264984, -0.05853663757443428, -0.1639482080936432, -0.694882869720459, -0.5023281574249268, -0.05646449699997902, -0.07530219852924347, 0.02347414568066597, -0.251782089471817, 0.4156312346458435, 0.23719197511672974, 0.47135770320892334, -0.3728337585926056, 0.08505968004465103, -0.008659372106194496, 0.09394495189189911, -0.45683005452156067], [-0.7102369666099548, 0.2661096453666687, 0.0727987140417099, -0.020155904814600945, -0.038095682859420776, 0.37187162041664124, 0.2810300588607788, -1.0611345767974854, -0.2559768557548523, -0.5225932002067566, -0.756893515586853, 0.21371445059776306, -0.12997880578041077, 0.6947638988494873, -1.1481586694717407, -0.3410424590110779, 0.9307138919830322, 0.35792645812034607, -0.04183609411120415, 0.2620893120765686, 0.11059793084859848, 0.6201138496398926, 0.2873789370059967, -0.20514631271362305], [-0.3500916659832001, 0.1353771984577179, -0.35729432106018066, 0.16074183583259583, -0.36504241824150085, -0.12073323130607605, 0.07401730120182037, -0.36736831068992615, 0.509779155254364, 0.4704417884349823, -0.16224224865436554, 0.17539970576763153, 0.25274935364723206, -0.7655120491981506, -0.40383410453796387, -0.16107633709907532, 0.3826128840446472, -0.26276975870132446, -0.3198706805706024, -0.30131423473358154, 0.38698920607566833, 0.14508098363876343, -0.2278532236814499, 0.5838647484779358], [-0.47100892663002014, -0.542009174823761, -0.7387685775756836, 0.45777007937431335, 0.42395031452178955, 0.11700320988893509, 0.6111559271812439, -0.2688311040401459, 0.19897876679897308, -0.32105138897895813, 0.18045862019062042, 0.08433370292186737, 0.9682092666625977, 0.2866494059562683, 0.5165618062019348, -0.7192355394363403, -0.5421268343925476, 0.3218505084514618, 0.7256946563720703, 0.6711311936378479, -0.06546618044376373, 0.07961875945329666, 0.03393135964870453, -0.14060087502002716]], "b1": [0.3678722083568573, 0.39079245924949646, -0.5350541472434998, 0.10850854963064194, 0.6722372770309448, -0.6162540912628174, 0.25042492151260376, 0.08370669931173325, 0.019264161586761475, 0.5566788911819458, -0.692034900188446, 0.4614633023738861, -0.6404200792312622, 0.6240407824516296, 0.1511402577161789, 0.6239601969718933, -0.8834865689277649, -0.03456326946616173, -0.2650319039821625, -1.0503753423690796, 0.7817186117172241, 0.7850498557090759, -0.9286640286445618, -0.6953620910644531], "W2": [-0.7813838720321655, -0.7972749471664429, 0.23635198175907135, 0.5641070008277893, -1.0352959632873535, -0.3807295262813568, -0.35820597410202026, 0.4441149830818176, -0.12054393440485, 0.19032534956932068, 0.5815992951393127, -0.9512739181518555, -0.4783228933811188, 0.523634135723114, -0.44366392493247986, -0.5743268132209778, 0.4258643090724945, 0.5087442994117737, -0.6380282640457153, -0.6249189376831055, -0.851467490196228, 0.288971871137619, -0.7590449452400208, -0.4469050467014313], "b2": 0.05906017869710922};
+const TRAINED_THR = 150;
 const GAUSS = [1,4,7,4,1, 4,16,26,16,4, 7,26,41,26,7, 4,16,26,16,4, 1,4,7,4,1].map(v => v/273);
 let srcCanvas = null, result = null, thrMode = "otsu", view = "overlay";
 
@@ -549,28 +550,43 @@ function process(){
   const clamp = (v, m) => v < 0 ? 0 : (v > m ? m : v);
   const times = {}; let t0 = performance.now(), s = t0;
 
-  // 1) Gaussian blur
-  const blurred = new Uint8ClampedArray(N*3);
-  for(let y = 0; y < h; y++) for(let x = 0; x < w; x++){
-    let r = 0, g = 0, b = 0;
-    for(let ky = -2; ky <= 2; ky++){
-      const yy = clamp(y+ky, h-1);
-      for(let kx = -2; kx <= 2; kx++){
-        const xx = clamp(x+kx, w-1), wgt = GAUSS[(ky+2)*5 + kx+2], p = (yy*w+xx)*3;
-        r += wgt*img[p]; g += wgt*img[p+1]; b += wgt*img[p+2];
+  // 1) Gaussian blur (reused for 6 large-scale texture passes)
+  function blurPass(srcArr){
+    const out = new Uint8ClampedArray(N*3);
+    for(let y = 0; y < h; y++) for(let x = 0; x < w; x++){
+      let r = 0, g = 0, b = 0;
+      for(let ky = -2; ky <= 2; ky++){
+        const yy = clamp(y+ky, h-1);
+        for(let kx = -2; kx <= 2; kx++){
+          const xx = clamp(x+kx, w-1), wgt = GAUSS[(ky+2)*5 + kx+2], p = (yy*w+xx)*3;
+          r += wgt*srcArr[p]; g += wgt*srcArr[p+1]; b += wgt*srcArr[p+2];
+        }
       }
+      const q = (y*w+x)*3; out[q] = Math.round(r); out[q+1] = Math.round(g); out[q+2] = Math.round(b);
     }
-    const q = (y*w+x)*3; blurred[q] = r; blurred[q+1] = g; blurred[q+2] = b;
+    return out;
   }
+  const blurred = blurPass(img);
   times["Gaussian blur"] = performance.now() - s; s = performance.now();
 
-  // 2) Learned water score
+  // 2) MLP water score: 13 rich-RGB + texture features, exactly as trained
+  let big = blurred;
+  for(let pass = 0; pass < 6; pass++) big = blurPass(big);
   const score = new Uint8ClampedArray(N), hist = new Float64Array(256);
   for(let i = 0; i < N; i++){
     const r = blurred[i*3]/255, g = blurred[i*3+1]/255, b = blurred[i*3+2]/255;
-    const z = WEIGHTS[0] + WEIGHTS[1]*(b-r) + WEIGHTS[2]*(g-r) + WEIGHTS[3]*(b-g)
-            + WEIGHTS[4]*((r+g+b)/3) + WEIGHTS[5]*(Math.max(r,g,b)-Math.min(r,g,b));
-    score[i] = 255 / (1 + Math.exp(-z)); hist[score[i]]++;
+    const br = big[i*3]/255, bg = big[i*3+1]/255, bb = big[i*3+2]/255;
+    const bright = (r+g+b)/3, dr = r-br, dg = g-bg, db = b-bb;
+    const f = [b-r, g-r, b-g, bright, Math.max(r,g,b)-Math.min(r,g,b),
+      (g-b)/(g+b+1e-6), (b-r)/(b+r+1e-6), 2*g-r-b, dr, dg, db,
+      bright-(br+bg+bb)/3, (Math.abs(dr)+Math.abs(dg)+Math.abs(db))/3];
+    let z = MLP.b2;
+    for(let j = 0; j < 24; j++){
+      let hh = MLP.b1[j];
+      for(let k = 0; k < 13; k++) hh += ((f[k]-MLP.mu[k])/MLP.sd[k]) * MLP.W1[k][j];
+      z += Math.tanh(hh) * MLP.W2[j];
+    }
+    score[i] = Math.round(255 / (1 + Math.exp(-z))); hist[score[i]]++;
   }
   times["Water score"] = performance.now() - s; s = performance.now();
 
@@ -589,18 +605,22 @@ function process(){
   } else thr = thrMode === "trained" ? TRAINED_THR : Number($("thrRange").value);
   times["Histogram + Otsu"] = performance.now() - s; s = performance.now();
 
-  // 4) Threshold + 5) majority cleanup
-  const mask0 = new Uint8Array(N);
-  for(let i = 0; i < N; i++) mask0[i] = score[i] > thr ? 255 : 0;
-  const mask = new Uint8ClampedArray(N);
-  for(let y = 0; y < h; y++) for(let x = 0; x < w; x++){
-    let cnt = 0;
-    for(let dy = -1; dy <= 1; dy++){
-      const yy = clamp(y+dy, h-1);
-      for(let dx = -1; dx <= 1; dx++) if(mask0[yy*w + clamp(x+dx, w-1)]) cnt++;
+  // 4) Threshold + 5) majority cleanup x2 (as selected on validation)
+  let maskIn = new Uint8Array(N);
+  for(let i = 0; i < N; i++) maskIn[i] = score[i] > thr ? 255 : 0;
+  function majorityPass(srcM){
+    const out = new Uint8ClampedArray(N);
+    for(let y = 0; y < h; y++) for(let x = 0; x < w; x++){
+      let cnt = 0;
+      for(let dy = -1; dy <= 1; dy++){
+        const yy = clamp(y+dy, h-1);
+        for(let dx = -1; dx <= 1; dx++) if(srcM[yy*w + clamp(x+dx, w-1)]) cnt++;
+      }
+      out[y*w+x] = cnt >= 5 ? 255 : 0;
     }
-    mask[y*w+x] = cnt >= 5 ? 255 : 0;
+    return out;
   }
+  const mask = majorityPass(majorityPass(maskIn));
   times["Threshold + cleanup"] = performance.now() - s; s = performance.now();
 
   // 6) Sobel edges

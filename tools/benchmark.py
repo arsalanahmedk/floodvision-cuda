@@ -49,10 +49,10 @@ def make_input(size, tmp):
     return path
 
 
-def run_binary(binary, inp, tmp, block, repeat, weights, cpu_only=False):
+def run_binary(binary, inp, tmp, block, repeat, cpu_only=False):
     out = tmp / f"out_{Path(binary).stem}_{block}_{cpu_only}"
     cmd = [binary, str(inp), str(out), "--block", str(block),
-           "--repeat", str(repeat), "--weights", weights]
+           "--repeat", str(repeat)]  # MLP weights embedded in binary
     if cpu_only:
         cmd.append("--cpu-only")
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=1200)
@@ -69,7 +69,6 @@ def main():
     sizes = [int(s) for s in args.sizes.split(",")]
 
     model = pipeline.load_model()
-    weights = ",".join(f"{w:.6f}" for w in model["weights"])
     cuda_bin = find_binary("floodvision_cuda")
     cpu_bin = find_binary("floodvision_cpu")
     if not cuda_bin and not cpu_bin:
@@ -82,7 +81,7 @@ def main():
             inp = make_input(size, tmp)
             # CPU reference row (from whichever binary is available)
             ref_bin = cpu_bin or cuda_bin
-            m = run_binary(ref_bin, inp, tmp, 16, args.repeat, weights,
+            m = run_binary(ref_bin, inp, tmp, 16, args.repeat,
                            cpu_only=bool(cuda_bin and not cpu_bin))
             cpu_ms = m["cpu_ms"]["total"]
             rows.append({
@@ -97,7 +96,7 @@ def main():
             print(f"{size}x{size} CPU  total {cpu_ms:.2f} ms")
             if cuda_bin:
                 for block in (8, 16, 32):
-                    m = run_binary(cuda_bin, inp, tmp, block, args.repeat, weights)
+                    m = run_binary(cuda_bin, inp, tmp, block, args.repeat)
                     rows.append({
                         "width": size, "height": size, "backend": "cuda",
                         "block": block, "cpu_ms": round(m["cpu_ms"]["total"], 3),

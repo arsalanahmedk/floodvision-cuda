@@ -3,3 +3,9 @@ __pycache__/
 *.pyc
 results/*.report.jpg
 out/
+
+# raw Sen1Floods11 chips (large, re-downloadable)
+data/real/train/
+data/real/valid/
+data/real/test/
+*.report.jpg

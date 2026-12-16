@@ -1,8 +1,10 @@
 """FloodVision reference pipeline (NumPy).
 
-Mirrors cuda/floodvision.cu exactly: same Gaussian weights, same learned
-water-score features, same Otsu threshold, majority cleanup, Sobel edges and
-overlay colours, so dashboard results match the CUDA program's output.
+Mirrors cuda/floodvision.cu exactly: same Gaussian weights, same 13-feature
+MLP water-score model (trained on real Sen1Floods11 Sentinel-2 chips,
+official 252/89/90 hand-labeled splits), same Otsu threshold, majority
+cleanup x2, Sobel edges and overlay colours, so dashboard results match
+the CUDA program's output.
 """
 import json
 import time
@@ -17,7 +19,7 @@ GAUSS = np.array(
      [4, 16, 26, 16, 4],
      [1, 4, 7, 4, 1]], dtype=np.float32) / 273.0
 
-DEFAULT_WEIGHTS = [-0.35, 6.0, 3.0, 1.0, -1.2, -0.6]
+EPS = 1e-6  # feature ratio epsilon, exactly as in training
 
 
 def load_model(path=None):
@@ -30,7 +32,7 @@ def load_model(path=None):
     for c in candidates:
         if c.exists():
             return json.loads(c.read_text())
-    return {"weights": DEFAULT_WEIGHTS, "threshold": 128, "metrics": {}}
+    raise FileNotFoundError("model.json not found (real Sen1Floods11 MLP)")
 
 
 def gaussian_blur(img):
@@ -44,22 +46,40 @@ def gaussian_blur(img):
     return np.clip(np.rint(out), 0, 255).astype(np.uint8)
 
 
-def pixel_features(img):
-    """Five per-pixel features used by the learned water model.
+def pixel_features(blurred):
+    """13 features exactly as trained (tools/train_real_v2.py + v3 texture).
 
-    f1=(B-R)/255  f2=(G-R)/255  f3=(B-G)/255
-    f4=brightness/255            f5=(max-min)/255 (saturation proxy)
-    Returns float32 array of shape (H, W, 5).
+    small = blurred/255; big = 6 extra Gaussian-blur passes on blurred.
+    rich RGB (8): B-R, G-R, B-G, brightness, saturation,
+                  (G-B)/(G+B+eps), (B-R)/(B+R+eps), 2G-R-B
+    texture (5):  R,G,B minus big RGB, brightness minus big brightness,
+                  mean |small-big|
+    Returns float32 array of shape (H, W, 13).
     """
-    f = img.astype(np.float32) / 255.0
-    r, g, b = f[..., 0], f[..., 1], f[..., 2]
-    return np.stack([b - r, g - r, b - g, (r + g + b) / 3.0,
-                     f.max(axis=2) - f.min(axis=2)], axis=2)
+    small = blurred.astype(np.float32) / 255.0
+    big_u8 = blurred
+    for _ in range(6):
+        big_u8 = gaussian_blur(big_u8)
+    big = big_u8.astype(np.float32) / 255.0
+    r, g, b = small[..., 0], small[..., 1], small[..., 2]
+    bright = (r + g + b) / 3.0
+    diff = small - big
+    cols = [b - r, g - r, b - g, bright, small.max(axis=2) - small.min(axis=2),
+            (g - b) / (g + b + EPS), (b - r) / (b + r + EPS), 2 * g - r - b,
+            diff[..., 0], diff[..., 1], diff[..., 2],
+            bright - big.mean(axis=2), np.abs(diff).mean(axis=2)]
+    return np.stack(cols, axis=2).astype(np.float32)
 
 
-def score_map(blurred, weights):
+def score_map(blurred, model):
+    """MLP24 tanh forward pass; model = model.json dict (or its 'mlp')."""
+    mlp = model["mlp"] if "mlp" in model else model
     feats = pixel_features(blurred)
-    z = weights[0] + feats @ np.asarray(weights[1:], dtype=np.float32)
+    xn = ((feats - np.asarray(mlp["mu"], np.float32))
+          / np.asarray(mlp["sd"], np.float32)).astype(np.float32)
+    h = np.tanh(xn @ np.asarray(mlp["W1"], np.float32)
+                + np.asarray(mlp["b1"], np.float32))
+    z = h @ np.asarray(mlp["W2"], np.float32) + np.float32(mlp["b2"])
     prob = 1.0 / (1.0 + np.exp(-z))
     return np.clip(np.rint(prob * 255), 0, 255).astype(np.uint8)
 
@@ -114,20 +134,20 @@ def make_overlay(img, mask, edges):
     return np.clip(np.rint(out), 0, 255).astype(np.uint8)
 
 
-def process(img, weights=None, threshold=-1):
+def process(img, model=None, threshold=-1):
     """Run the full pipeline. threshold=-1 -> Otsu auto-threshold.
 
     Returns dict with blurred/score/mask/edges/overlay arrays, the threshold
     used, flood percentage and per-stage timings in milliseconds.
     """
-    if weights is None:
-        weights = load_model()["weights"]
+    if model is None:
+        model = load_model()
     times = {}
     t0 = time.perf_counter()
 
     s = time.perf_counter(); blurred = gaussian_blur(img)
     times["blur"] = (time.perf_counter() - s) * 1000
-    s = time.perf_counter(); score = score_map(blurred, weights)
+    s = time.perf_counter(); score = score_map(blurred, model)
     times["score"] = (time.perf_counter() - s) * 1000
     s = time.perf_counter()
     thr = otsu_threshold(score) if threshold is None or threshold < 0 else int(threshold)
@@ -135,7 +155,7 @@ def process(img, weights=None, threshold=-1):
     s = time.perf_counter()
     mask0 = np.where(score > thr, 255, 0).astype(np.uint8)
     times["threshold"] = (time.perf_counter() - s) * 1000
-    s = time.perf_counter(); mask = majority_cleanup(mask0)
+    s = time.perf_counter(); mask = majority_cleanup(majority_cleanup(mask0))  # majority x2, as trained
     times["majority"] = (time.perf_counter() - s) * 1000
     s = time.perf_counter(); edges = sobel_edges(blurred)
     times["sobel"] = (time.perf_counter() - s) * 1000

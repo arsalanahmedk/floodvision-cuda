@@ -21,11 +21,13 @@ def test_otsu_bimodal():
 
 
 def test_water_scores_higher_than_land():
+    """Real-pixel check: flood pixels from the real sample score above land."""
     model = pipeline.load_model()
-    water = np.array([[[28, 96, 150]]], dtype=np.uint8)
-    land = np.array([[[96, 128, 54]]], dtype=np.uint8)
-    assert pipeline.score_map(water, model["weights"])[0, 0] > 180
-    assert pipeline.score_map(land, model["weights"])[0, 0] < 80
+    img = np.asarray(Image.open(ROOT / "data/real/real_sample.jpg").convert("RGB"))
+    gt = np.asarray(Image.open(ROOT / "data/real/real_sample_mask.png")) > 0
+    score = pipeline.score_map(pipeline.gaussian_blur(img), model)
+    assert score[gt].mean() > score[~gt].mean() + 20, (
+        score[gt].mean(), score[~gt].mean())
 
 
 def test_majority_removes_isolated_pixel():
@@ -41,24 +43,26 @@ def test_full_pipeline_on_sample():
     model = pipeline.load_model()
     img = np.asarray(Image.open(ROOT / "data/samples/sample_1024.jpg").convert("RGB"))
     gt = np.asarray(Image.open(ROOT / "data/samples/sample_1024_mask.png")) > 0
-    out = pipeline.process(img, model["weights"], model["threshold"])
+    out = pipeline.process(img, model, model["threshold"])
     pred = out["mask"] > 0
     iou = (pred & gt).sum() / (pred | gt).sum()
-    assert iou > 0.85, iou
-    assert abs(out["flood_percent"] - gt.mean() * 100) < 3.0
+    # Real Sen1Floods11 chip (India event): honest RGB-only quality
+    assert iou > 0.4, iou
+    assert abs(out["flood_percent"] - gt.mean() * 100) < 6.0
 
 
 def test_model_metrics_are_sane():
     model = json.loads((ROOT / "model.json").read_text())
-    m = model["metrics"]["test_trained_threshold"]
-    assert 0.7 < m["mean_iou"] < 0.99
-    assert len(model["weights"]) == 6
+    m = model["metrics"]["test"]
+    assert 0.1 < m["iou"] < 0.6, m  # real RGB-only result, NDWI ceiling 0.572
+    assert model["dataset"]["chips_total"] == 431
+    assert len(model["mlp"]["W1"]) == 13 and len(model["mlp"]["W1"][0]) == 24
+    assert model["threshold"] == 150
 
 
 def test_cpp_cpu_matches_python():
     """The compiled C++ CPU reference must agree with the NumPy pipeline."""
     model = pipeline.load_model()
-    weights = ",".join(f"{w:.6f}" for w in model["weights"])
     with tempfile.TemporaryDirectory() as td:
         td = Path(td)
         binary = td / "floodvision_cpu"
@@ -69,7 +73,7 @@ def test_cpp_cpu_matches_python():
         assert build.returncode == 0, build.stderr
         proc = subprocess.run(
             [str(binary), str(ROOT / "data/samples/sample_1024.ppm"),
-             str(td / "out"), "--repeat", "1", "--weights", weights,
+             str(td / "out"), "--repeat", "1",
              "--threshold", str(model["threshold"])],
             capture_output=True, text=True)
         assert proc.returncode == 0, proc.stderr
@@ -79,7 +83,7 @@ def test_cpp_cpu_matches_python():
 
     # Same PPM pixels the C++ binary read (JPG recompression would differ)
     img = np.asarray(Image.open(ROOT / "data/samples/sample_1024.ppm").convert("RGB"))
-    out = pipeline.process(img, model["weights"], model["threshold"])
+    out = pipeline.process(img, model, model["threshold"])
     agreement = (cpp_mask == (out["mask"] > 0)).mean() * 100
     score_diff = np.abs(cpp_score - out["score"].astype(int)).max()
     assert agreement > 99.5, agreement

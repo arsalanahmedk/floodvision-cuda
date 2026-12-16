@@ -52,13 +52,12 @@ def png_base64(arr):
 
 
 def run_cuda(binary, img, threshold, block):
-    weights = ",".join(f"{w:.6f}" for w in MODEL["weights"])
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         Image.fromarray(img).save(tmp / "input.ppm")
         cmd = [binary, str(tmp / "input.ppm"), str(tmp / "out"),
                "--block", str(block), "--repeat", "3",
-               "--threshold", str(threshold), "--weights", weights]
+               "--threshold", str(threshold)]  # MLP weights embedded in binary
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
         if proc.returncode != 0:
             raise RuntimeError(proc.stderr.strip() or "CUDA binary failed")
@@ -102,7 +101,7 @@ def process_request(payload):
             "validation": metrics["validation"],
         }
     else:
-        out = pipeline.process(arr, MODEL["weights"], threshold)
+        out = pipeline.process(arr, MODEL, threshold)
         outputs = {k: out[k] for k in ("blurred", "score", "mask", "edges", "overlay")}
         result = {
             "backend": "cpu", "device": "CPU (NumPy reference pipeline)",

@@ -26,8 +26,8 @@ BENCH = list(csv.DictReader(open(ROOT / "results" / "benchmark.csv"))) \
     if (ROOT / "results" / "benchmark.csv").exists() else []
 GPU_ROWS = [r for r in BENCH if r["backend"] == "cuda"]
 CPU_ROWS = [r for r in BENCH if r["backend"] == "cpu"]
-TEST = MODEL["metrics"]["test_trained_threshold"]
-TEST_OTSU = MODEL["metrics"]["test_otsu"]
+TEST = MODEL["metrics"]["test"]
+VALID = MODEL["metrics"]["valid"]
 
 styles = getSampleStyleSheet()
 S = {
@@ -115,7 +115,6 @@ def build():
                             title="FloodVision CUDA — Technical Report",
                             author="COMP-460 CCP")
     story = []
-    w = MODEL["weights"]
 
     # ------------------------------------------------------------- title page
     story += [Spacer(1, 2.2 * cm),
@@ -142,8 +141,9 @@ def build():
               p("<b>Abstract.</b> FloodVision CUDA is a GPU-accelerated image-processing "
                 "system that screens large aerial/satellite images and highlights "
                 "candidate flooded regions for human review during disaster response. "
-                "A logistic water-score model is trained on a labelled aerial dataset "
-                f"({MODEL['dataset']['training_pixels']:,} pixels), and its learned weights "
+                "An MLP water-score model (13 rich-RGB + texture features) is trained on "
+                "real Sen1Floods11 Sentinel-2 flood imagery (431 hand-labeled chips, "
+                "official splits), and its learned weights "
                 "are executed inside CUDA kernels. The pipeline — Gaussian blur, learned "
                 "water scoring, privatised histogram with Otsu thresholding, majority "
                 "cleanup, Sobel edge extraction and a fused overlay — is implemented "
@@ -151,7 +151,9 @@ def build():
                 "CUDA kernels using shared-memory tiling, constant memory, coalesced "
                 "access and pinned host buffers. Correctness is validated against the CPU "
                 "reference, segmentation quality is measured on a held-out test split "
-                f"(mean IoU {TEST['mean_iou']:.3f}, Dice {TEST['mean_dice']:.3f}), and "
+                f"(mean IoU {TEST['iou']:.3f}, Dice {TEST['dice']:.3f} — an honest "
+                "RGB-only result; the NIR/NDWI ceiling of 0.572 IoU is quantified as "
+                "future work), and "
                 "performance is evaluated across image sizes and block configurations "
                 "with kernel time reported separately from end-to-end time including "
                 "host–device transfers. A web dashboard provides the live demonstration "
@@ -201,64 +203,68 @@ def build():
                 "NumPy CPU pipeline, labelling the backend honestly.", "body")]
     story.append(table(["Stage", "Operation", "Purpose"], [
         ["1", "5×5 Gaussian blur", "Suppress sensor noise before scoring"],
-        ["2", "Learned water score", "Per-pixel flood probability from trained logistic model"],
+        ["2", "Learned water score", "Per-pixel flood probability from MLP24 (13 features)"],
         ["3", "Histogram + Otsu", "Data-driven threshold separating water from land"],
         ["4", "Threshold", "Binary candidate-flood mask"],
-        ["5", "3×3 majority cleanup", "Remove isolated false positives, fill pinholes"],
+        ["5", "3×3 majority cleanup x2", "Remove isolated false positives, fill pinholes"],
         ["6", "Sobel edge magnitude", "Roads/boundaries for analyst context"],
         ["7", "Fused overlay + flood count", "Blue flood highlight, yellow strong edges, area %"],
     ], widths=[1.4 * cm, 5.2 * cm, 9.1 * cm], center_cols={0}))
     story += [Spacer(1, 0.3 * cm),
-              p("The water score is a logistic model over five colour features: "
-                "(B−R), (G−R), (B−G), brightness and a saturation proxy (max−min), each "
-                "normalised to [−1, 1]. The learned weights are "
-                f"bias {w[0]:.3f}, B−R {w[1]:.3f}, G−R {w[2]:.3f}, B−G {w[3]:.3f}, "
-                f"brightness {w[4]:.3f}, saturation {w[5]:.3f} — blue-over-red dominance "
-                "is the strongest flood indicator, as expected physically. Two threshold "
-                "strategies are supported: the trained threshold "
-                f"({MODEL['threshold']}/255, selected on validation data) and per-image "
-                "Otsu auto-thresholding, which adapts to illumination changes.", "body")]
+              p("The water score is a small MLP (24 tanh hidden units) over 13 features: "
+                "eight rich-RGB features (B−R, G−R, B−G, brightness, saturation, "
+                "(G−B)/(G+B), (B−R)/(B+R), 2G−R−B) computed on the blurred image, plus "
+                "five texture/context features (per-channel difference from a "
+                "large-scale 6-pass-blurred image, brightness contrast, mean absolute "
+                "difference). Features are standardised by training-set mean/std; all "
+                "weights live in constant memory. Two threshold strategies are "
+                "supported: the trained threshold "
+                f"({MODEL['threshold']}/255, selected on the validation split together "
+                "with majority-cleanup x2) and per-image Otsu auto-thresholding.", "body")]
 
     # ------------------------------------------------------------ 3 dataset
     d = MODEL["dataset"]
-    story += [p("3. Dataset and Model Training", "h1"),
-              p(f"Public flood datasets such as FloodNet (2,343 UAV images, ~12 GB) and "
-                "Sen1Floods11 (4,831 Sentinel chips) are too large to bundle with a course "
-                "submission, so a labelled aerial benchmark dataset was procedurally "
-                f"generated: {d['scenes']} scenes of 320×320 pixels containing field "
-                "parcels, roads, buildings (including blue/grey roofs — a classic "
-                "false-positive source), tree canopy, cloud shadows, meandering rivers "
-                "and pooled flood regions, each with an exact pixel-level ground-truth "
-                f"mask. Scenes are split into {d['train']} train / {d['val']} validation / "
-                f"{d['test']} test. The generator is seeded and reproducible "
-                "(tools/generate_dataset.py), and the pipeline accepts any real aerial "
-                "image at run time.", "body"),
-              p(f"A logistic-regression pixel classifier was trained by full-batch gradient "
-                f"descent (400 epochs, L2 regularisation) on {d['training_pixels']:,} "
-                "balanced labelled pixels sampled from blurred training images. The "
-                "decision threshold was selected by maximising mean IoU of the complete "
-                "pipeline on the validation split. Final quality on the held-out test "
-                "split is:", "body")]
-    story.append(table(["Metric (test split)", "Trained threshold", "Otsu auto-threshold"], [
-        ["Mean IoU", f"{TEST['mean_iou']:.4f}", f"{TEST_OTSU['mean_iou']:.4f}"],
-        ["Mean Dice", f"{TEST['mean_dice']:.4f}", f"{TEST_OTSU['mean_dice']:.4f}"],
-        ["Precision", f"{TEST['precision']:.4f}", f"{TEST_OTSU['precision']:.4f}"],
-        ["Recall", f"{TEST['recall']:.4f}", f"{TEST_OTSU['recall']:.4f}"],
-        ["Pixel accuracy", f"{TEST['pixel_accuracy']:.4f}", f"{TEST_OTSU['pixel_accuracy']:.4f}"],
+    story += [p("3. Dataset and Model Training (Real Data)", "h1"),
+              p("The model is trained on <b>real satellite imagery</b>: Sen1Floods11 v1.1 "
+                "hand-labeled Sentinel-2 chips (512×512, 10 m) from 11 real flood "
+                "events, using the official splits — "
+                f"{d['train']} train / {d['valid']} validation / {d['test']} test chips "
+                f"({d['chips_total']} total, all downloaded and loaded). RGB bands "
+                "(B4/B3/B2) are converted with rgb01 = clip(reflectance/0.35, 0, 1); "
+                "labels are water / not-water / no-data (excluded). Training scripts: "
+                "tools/train_real.py, train_real_v2.py, train_real_v3.py; full "
+                "experiment log in results/real_training_v2.json.", "body"),
+              p("Flaw-fixing experiments were run systematically: base colour features, "
+                "rich ratio features, squared features, class-ratio variants, "
+                "per-chip percentile normalisation, logistic vs MLP, texture/context "
+                "features, and post-processing (majority x1/x2, opening, closing). "
+                "The chosen configuration (H_texture_mlp_fixed) maximised validation "
+                "IoU among deployable RGB models. An NDWI variant using the NIR band "
+                "was also trained as a ceiling reference only.", "body")]
+    story.append(table(["Metric", "Validation (89 chips)", "Test (90 chips)"], [
+        ["Mean IoU", f"{VALID['iou']:.4f}", f"{TEST['iou']:.4f}"],
+        ["Mean Dice", f"{VALID['dice']:.4f}", f"{TEST['dice']:.4f}"],
+        ["Precision", f"{VALID['precision']:.4f}", f"{TEST['precision']:.4f}"],
+        ["Recall", f"{VALID['recall']:.4f}", f"{TEST['recall']:.4f}"],
+        ["Pixel accuracy", f"{VALID['pixel_accuracy']:.4f}", f"{TEST['pixel_accuracy']:.4f}"],
     ], widths=[5.5 * cm, 5.1 * cm, 5.1 * cm], center_cols={1, 2}))
     story += [Spacer(1, 0.3 * cm),
-              p("Recall exceeds precision: the system slightly over-highlights candidate "
-                "water. For disaster screening this is the safer error direction — a "
-                "human reviewer can dismiss a false candidate far more cheaply than a "
-                "missed flooded area can be recovered. Otsu auto-thresholding performs "
-                "comparably to the trained threshold, which is valuable when illumination "
-                "differs from the training data.", "body")]
-    story += figure("results/training_curve.png", 15,
-                    "Figure 1: Training loss (left) and validation-IoU threshold sweep (right).")
-    story += figure("results/test_examples.png", 15.5,
-                    "Figure 2: Held-out test examples — input, ground truth, predicted mask, overlay.")
+              p("<b>Flaw analysis.</b> These numbers are far below synthetic-benchmark "
+                "figures, and that is the honest result: in visible RGB bands, muddy "
+                "flood water, wet soil, shadows and dark vegetation are genuinely "
+                "hard to separate, so precision is low (0.253) while recall is "
+                "moderate (0.665) — the system over-highlights candidate water, the "
+                "safer error direction for screening. The NDWI ceiling experiment "
+                "(same pipeline plus the Sentinel-2 NIR band) reaches 0.572 test "
+                "IoU, proving the bottleneck is the RGB input, not the pipeline or "
+                "the classifier capacity. Adding NIR/SAR channels is therefore the "
+                "top future-work item. On the sample India-event chip the system "
+                "predicts 17.17% flood area against 13.98% ground truth.", "body")]
+    story += figure("docs/hero_overlay.jpg", 13,
+                    "Figure 1: Real Sentinel-2 sample chip (India flood event) with "
+                    "predicted flood overlay (blue) and strong edges (yellow).")
 
-    # --------------------------------------------------------------- 4 cuda
+
     story += [p("4. CUDA Design: Decomposition, Threads and Memory", "h1"),
               p("Data decomposition is two-dimensional for stencil stages (one thread per "
                 "output pixel, threadIdx.x mapped to the image column so consecutive "
@@ -269,7 +275,7 @@ def build():
                 "(edge-replicated) coordinates, matching the CPU reference exactly.", "body")]
     story.append(table(["Kernel", "Parallel pattern", "Key optimisation"], [
         ["blurKernel", "2D stencil, 1 thread/pixel", "Shared-memory tile + 2px halo; Gaussian weights in constant memory"],
-        ["scoreKernel", "2D pointwise", "Learned weights in constant memory; coalesced reads"],
+        ["scoreKernel", "2D pointwise", "MLP24 weights in constant memory; coalesced reads"],
         ["histKernel", "Grid-stride reduction", "Privatised shared-memory histogram, one global merge per block"],
         ["thresholdKernel", "1D pointwise", "Fully coalesced streaming access"],
         ["majorityKernel", "2D stencil", "Shared-memory tile + 1px halo"],
@@ -281,7 +287,7 @@ def build():
     story += bullets([
         "<b>Global memory:</b> one device buffer per pipeline stage (input, blurred, score, two masks, edges, overlay, histogram, counter); allocated once, freed at exit, every call error-checked.",
         "<b>Shared memory:</b> stencil kernels cooperatively load a tile plus halo once (e.g. a 16×16 block loads 20×20 pixels for the blur), reducing global reads from 25 per pixel to approximately one. __syncthreads() separates loading from computation.",
-        "<b>Constant memory:</b> the 25 Gaussian weights and 6 learned model weights are read by every thread but never written during execution — ideal for the constant cache broadcast.",
+        "<b>Constant memory:</b> the 25 Gaussian weights and MLP parameters (13 mu + 13 sd + 312 W1 + 24 b1 + 24 W2) are read by every thread but never written during execution — ideal for the constant cache broadcast.",
         "<b>Pinned host memory:</b> input/output staging buffers use cudaMallocHost for faster host↔device transfers.",
         "<b>Synchronisation:</b> kernels on the default stream execute in pipeline order; cudaEvents bracket each stage for timing; the 256-bin histogram (1 KB) is copied to the host for the Otsu computation, an intentional small transfer that avoids a device-side reduction for a trivially serial 256-step algorithm.",
         "<b>Error handling:</b> a CUDA_CHECK macro validates every runtime call, kernel launches are followed by cudaGetLastError(), and invalid inputs (non-PPM, unsupported block size, missing GPU) fail with explicit messages.",
@@ -297,13 +303,11 @@ def build():
                 "are expected to be at most ±1 grey level from rounding. Second, an "
                 "automated test suite (tests/test_pipeline.py, 6 tests) verifies Otsu "
                 "thresholding on a bimodal histogram, water-versus-land scoring, majority "
-                "cleanup behaviour, end-to-end IoU on the 1024×1024 sample, model-metric "
+                "cleanup behaviour, end-to-end IoU on the real 1024×1024 sample chip, model-metric "
                 "sanity, and agreement between the compiled C++ CPU reference and the "
                 "independent NumPy pipeline (mask agreement &gt; 99.5%, score difference "
                 "≤ 2). Third, segmentation quality against ground-truth masks is reported "
                 "in Section 3. All tests pass on the submitted code.", "body")]
-    story += figure("results/sample_2048_overlay.png", 11,
-                    "Figure 3: 2048×2048 sample scene with flood overlay (blue) and strong edges (yellow).")
 
     # --------------------------------------------------------- 6 performance
     story += [p("6. Performance Evaluation", "h1"),
@@ -399,7 +403,7 @@ def build():
     # --------------------------------------------------------- 8 limitations
     story += [p("8. Limitations, Responsible Use and Future Work", "h1")]
     story += bullets([
-        "The training dataset is procedurally generated; colours are realistic but simplified. Real imagery with turbidity variation, vegetation-covered water, or different sensors will shift scores — Otsu mode and threshold control partially compensate. Training on FloodNet/Sen1Floods11 is the natural next step.",
+        "The model is trained on real Sen1Floods11 data, but RGB-only sensing caps quality (test IoU 0.197 vs NDWI/NIR ceiling 0.572): muddy water, wet soil, shadows and dark vegetation confuse visible-band features. Adding NIR/SAR input channels is the highest-value next step.",
         "RGB-only sensing cannot match near-infrared water indices (NDWI/MNDWI); blue roofs and shadows remain false-positive sources, mitigated but not eliminated by learned features and majority cleanup.",
         "Outputs are candidate highlights for human review, not authoritative flood maps; using them alone for evacuation or resource decisions would be irresponsible (WP7).",
         "Imagery must be used within its licence and privacy constraints; aerial images of populated areas require care even in disaster contexts.",
@@ -411,8 +415,8 @@ def build():
     story.append(table(["Deliverable", "Location"], [
         ["CUDA + CPU source (single file, both builds)", "cuda/floodvision.cu"],
         ["Build system", "Makefile (make cuda / make cpu), CMakeLists.txt"],
-        ["Dataset + generator + manifest", "data/, tools/generate_dataset.py"],
-        ["Training code + learned model", "tools/train_model.py, model.json"],
+        ["Real dataset (Sen1Floods11) + training", "tools/train_real*.py, results/real_training_v2.json"],
+        ["Learned MLP model + metrics", "model.json"],
         ["Dashboard frontend + backend", "frontend/index.html, backend/server.py"],
         ["Benchmark harness + results", "tools/benchmark.py, results/benchmark.csv"],
         ["Correctness tests (6)", "tests/test_pipeline.py"],

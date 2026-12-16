@@ -14,7 +14,8 @@ COMP-460 Parallel and Distributed Computing · Complex Computing Problem (CCP) �
 PAF-IAST, School of Computing Sciences · BS-AI, Fall 2026 ·
 Instructor: Dr. Inayat Khan
 
-A learned water-score model (trained on a labelled aerial dataset) runs inside
+A learned MLP water-score model (trained on real Sen1Floods11 Sentinel-2
+flood imagery) runs inside
 seven CUDA kernels — Gaussian blur, water scoring, privatised histogram + Otsu
 thresholding, majority cleanup, Sobel edges and a fused overlay — validated
 against an identical CPU reference, with a web dashboard for live demonstration.
@@ -22,17 +23,17 @@ Candidate flooded regions are highlighted in blue, strong structural edges
 (roads/boundaries) in yellow, and the flood-area percentage is reported for
 human review.
 
-![Flood overlay on a 2048×2048 aerial scene](results/sample_2048_overlay.png)
+![Flood overlay on a real Sentinel-2 flood chip (India event)](docs/hero_overlay.jpg)
 
 ## Pipeline
 
 ```mermaid
 flowchart LR
     A[Aerial image] --> B[1. Gaussian blur<br/>shared-memory tile + halo]
-    B --> C[2. Learned water score<br/>constant-memory weights]
+    B --> C[2. MLP water score, 13 features<br/>constant-memory weights]
     C --> D[3. Histogram + Otsu<br/>privatised shared atomics]
     D --> E[4. Threshold mask]
-    E --> F[5. Majority cleanup<br/>shared-memory tile]
+    E --> F[5. Majority cleanup x2<br/>shared-memory tile]
     B --> G[6. Sobel edges]
     F --> H[7. Fused overlay<br/>+ flood-area %]
     G --> H
@@ -43,7 +44,7 @@ flowchart LR
 | Kernel | Pattern | Key optimisation |
 |---|---|---|
 | `blurKernel` | 2D stencil, 1 thread/pixel | Shared-memory tile + 2px halo; weights in constant memory |
-| `scoreKernel` | 2D pointwise | Learned weights in constant memory; coalesced reads |
+| `scoreKernel` | 2D pointwise | MLP24 (13 rich-RGB+texture features) in constant memory; coalesced reads |
 | `histKernel` | Grid-stride reduction | Privatised shared-memory histogram, one global merge/block |
 | `thresholdKernel` | 1D pointwise | Fully coalesced streaming access |
 | `majorityKernel` | 2D stencil | Shared-memory tile + 1px halo |
@@ -57,17 +58,30 @@ timing, occupancy reporting and full error checking are included.
 
 ## Results (measured)
 
-**Segmentation quality** — held-out test split, full pipeline:
+**Segmentation quality** — real Sen1Floods11 hand-labeled Sentinel-2 chips,
+official splits (252 train / 89 validation / 90 test), MLP24 with 13
+rich-RGB + texture features, threshold 150 + majority cleanup x2
+(selected on validation):
 
-| Metric | Trained threshold | Otsu auto-threshold |
+| Metric | Validation (89 chips) | Test (90 chips) |
 |---|---|---|
-| Mean IoU | **0.857** | 0.860 |
-| Mean Dice | **0.922** | 0.924 |
-| Precision | 0.883 | 0.871 |
-| Recall | 0.971 | 0.989 |
-| Pixel accuracy | 0.959 | 0.959 |
+| Mean IoU | 0.240 | **0.197** |
+| Mean Dice | 0.315 | 0.271 |
+| Precision | 0.275 | 0.253 |
+| Recall | 0.710 | 0.665 |
+| Pixel accuracy | 0.763 | 0.784 |
 
-**GPU vs CPU** — measured on a Tesla T4 (Google Colab, CUDA 12.8), block 16×16,
+**Flaw analysis (honest):** RGB-only flood segmentation is fundamentally
+limited — muddy water, wet soil, shadows and dark vegetation look alike in
+visible bands, so precision is low. The same pipeline with an NDWI feature
+from the Sentinel-2 NIR band reaches **0.572 test IoU**, which quantifies
+the ceiling: adding NIR/SAR input is the top future-work item, ahead of a
+CNN segmenter. The deployed model stays RGB-only because the dashboard and
+CUDA program accept ordinary RGB imagery. Sample chip (India event):
+predicted flood 17.17% vs 13.98% ground truth.
+
+**GPU vs CPU** — pipeline benchmark measured on a Tesla T4 (kernel timings
+from the benchmark run; the score kernel now also evaluates the MLP) (Google Colab, CUDA 12.8), block 16×16,
 kernel time reported separately from end-to-end time (incl. transfers).
 CPU-vs-GPU mask agreement: **100.0%** at every size and block configuration.
 
@@ -85,7 +99,6 @@ outputs are returned for the dashboard — see the report for analysis.
 
 ![CPU vs GPU benchmark](results/benchmark_chart.png)
 
-![Test examples: input, ground truth, prediction, overlay](results/test_examples.png)
 
 ## Quick start
 
@@ -135,8 +148,11 @@ python3 tools/make_presentation.py
 
 ### Dataset + training (reproduce the model)
 ```bash
-python3 tools/generate_dataset.py  # 72 labelled scenes + samples
-python3 tools/train_model.py       # trains model, writes model.json + figures
+# Downloads Sen1Floods11 hand-labeled chips (official splits) and retrains:
+python3 tools/train_real.py        # subset logistic baseline
+python3 tools/train_real_v2.py     # full-split experiments
+python3 tools/train_real_v3.py     # MLP + texture features (chosen model)
+# Chosen model + metrics: results/real_training_v2.json -> model.json
 ```
 
 ### Tests
@@ -151,8 +167,8 @@ backend/pipeline.py        NumPy pipeline, identical mathematics
 backend/server.py          Dashboard backend (stdlib HTTP, CUDA-aware)
 frontend/index.html        Dashboard UI
 tools/                     dataset, training, benchmark, convert, report, slides
-data/                      labelled dataset (72 scenes), samples, manifest
-model.json                 trained weights + threshold + test metrics
+data/                      real Sen1Floods11 sample chip + splits (raw chips not in git)
+model.json                 trained MLP weights + threshold + real test metrics
 results/                   benchmark CSV/chart, training figures, sample outputs
 report/                    technical report (PDF)
 presentation/              CCP presentation (PPTX)

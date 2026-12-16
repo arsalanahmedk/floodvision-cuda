@@ -18,7 +18,7 @@ BENCH = list(csv.DictReader(open(ROOT / "results" / "benchmark.csv"))) \
     if (ROOT / "results" / "benchmark.csv").exists() else []
 GPU = [r for r in BENCH if r["backend"] == "cuda"]
 CPU = [r for r in BENCH if r["backend"] == "cpu"]
-TEST = MODEL["metrics"]["test_trained_threshold"]
+TEST = MODEL["metrics"]["test"]
 
 BG = RGBColor(0x07, 0x12, 0x1D)
 ACCENT = RGBColor(0x19, 0xB5, 0xE6)
@@ -76,7 +76,7 @@ slide("FloodVision CUDA",
                "PAF-IAST, School of Computing Sciences · BS-AI, Fall 2026",
                "Instructor: Dr. Inayat Khan",
                "Student name / ID: ______________________"],
-      image="results/sample_2048_overlay.png")
+      image="docs/hero_overlay.jpg")
 
 slide("The problem", bullets=[
     "After floods, teams must inspect huge aerial/satellite images to prioritise response",
@@ -87,21 +87,21 @@ slide("The problem", bullets=[
 
 slide("Our solution: 7-stage pipeline", bullets=[
     "1. Gaussian blur — noise suppression (shared-memory tile + halo)",
-    "2. Learned water score — trained logistic model inside the kernel",
+    "2. Learned water score — MLP24 (13 features) inside the kernel",
     "3. Histogram + Otsu — data-driven threshold",
-    "4. Threshold mask → 5. Majority cleanup",
+    "4. Threshold mask → 5. Majority cleanup x2",
     "6. Sobel edges (roads/boundaries) → 7. Fused overlay + flood-area %",
     "Same mathematics on CPU reference and GPU → exact validation"])
 
-slide("The 'intelligent' part: trained model", bullets=[
-    f"Labelled aerial dataset: {MODEL['dataset']['scenes']} scenes with ground-truth masks "
-    f"({MODEL['dataset']['train']} train / {MODEL['dataset']['val']} val / {MODEL['dataset']['test']} test)",
-    f"Logistic model trained on {MODEL['dataset']['training_pixels']:,} pixels, 5 colour features",
-    "Hard negatives included: blue roofs, cloud shadows, muddy water",
-    f"Held-out test: IoU {TEST['mean_iou']:.3f} · Dice {TEST['mean_dice']:.3f} · "
-    f"Precision {TEST['precision']:.3f} · Recall {TEST['recall']:.3f}",
+slide("The 'intelligent' part: trained on REAL data", bullets=[
+    "Sen1Floods11 hand-labeled Sentinel-2 chips, official splits: 252 train / 89 val / 90 test",
+    "MLP24 over 13 features: rich RGB ratios + texture vs large-scale blur",
+    "Flaw-fixing experiments: features, class ratios, MLP vs logistic, post-processing",
+    f"Held-out test: IoU {TEST['iou']:.3f} · Dice {TEST['dice']:.3f} · "
+    f"Precision {TEST['precision']:.3f} · Recall {TEST['recall']:.3f} (validation IoU 0.240)",
+    "Honest flaw: RGB-only limit — NDWI/NIR ceiling is 0.572 IoU (future work)",
     "Learned weights live in CUDA constant memory"],
-    image="results/training_curve.png")
+    image="docs/hero_overlay.jpg")
 
 slide("CUDA design", bullets=[
     "One thread per pixel; threadIdx.x → column for coalesced global access",
@@ -117,7 +117,7 @@ slide("Correctness", bullets=[
     "6 automated tests: Otsu, scoring, cleanup, end-to-end IoU, C++ vs NumPy agreement",
     "Segmentation quality vs ground-truth masks on held-out test split",
     "Identical constants and border handling on both paths"],
-    image="results/test_examples.png")
+    image="docs/hero_overlay.jpg")
 
 cpu_lines = [f"{r['width']}×{r['height']}: CPU {float(r['cpu_ms']):.1f} ms "
              f"({r['throughput_mp_per_s']} MP/s)" for r in CPU]
@@ -159,8 +159,8 @@ slide("Live demonstration", bullets=[
     "Backend labelled honestly: CUDA when GPU binary present, CPU otherwise"])
 
 slide("Limitations & responsible use", bullets=[
-    "Training data is procedurally generated — real FloodNet/Sen1Floods11 training is next step",
-    "RGB-only: no near-infrared NDWI; blue roofs/shadows remain hard cases",
+    "Trained on real Sen1Floods11 data; RGB-only input caps IoU at ~0.20 (NIR ceiling 0.572)",
+    "Muddy water, wet soil, shadows, dark vegetation confuse visible bands",
     "Candidate highlights for human review — never sole basis for evacuation decisions",
     "Respect imagery licences and privacy in populated areas",
     "Future: streams overlap, CNN + TensorRT, multi-GPU tiling, GeoTIFF"])

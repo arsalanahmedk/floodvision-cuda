@@ -357,7 +357,7 @@ footer{margin-top:118px;border-top:1px solid var(--line);padding:40px 0 52px;col
     </div>
     <div class="hero-stats">
       <div class="hstat"><div class="v">74<em>×</em></div><div class="k">GPU speedup</div></div>
-      <div class="hstat"><div class="v">0.86</div><div class="k">Test IoU</div></div>
+      <div class="hstat"><div class="v">0.20</div><div class="k">Real test IoU</div></div>
       <div class="hstat"><div class="v">100<em>%</em></div><div class="k">CPU–GPU agreement</div></div>
       <div class="hstat"><div class="v">41<em>ms</em></div><div class="k">4096² end-to-end</div></div>
     </div>
@@ -366,7 +366,7 @@ footer{margin-top:118px;border-top:1px solid var(--line);padding:40px 0 52px;col
     <div class="frame"><img src="/api/sample" alt="Aerial scene with candidate flooded regions highlighted in blue"></div>
     <div class="chip chip-gpu">Tesla T4 · kernel <b>0.59 ms</b></div>
     <div class="chip chip-flood"><span class="dot" style="background:#22a8ee"></span>
-      <span>Candidate flood region<small>20.26% of scene · human review</small></span></div>
+      <span>Candidate flood region<small>17.17% predicted · 13.98% true flood</small></span></div>
   </div>
 </header>
 <div class="wrap"><div class="marquee" aria-hidden="true"><div class="marquee-track"><span>CUDA C++</span><span>7 GPU kernels</span><span>Shared-memory tiling</span><span>Constant memory</span><span>Otsu thresholding</span><span>Sobel edges</span><span>Trained water-score model</span><span>Tesla T4 · 74× speedup</span><span>100% CPU–GPU agreement</span><span>Pinned host buffers</span><span>Coalesced access</span><span>Privatised histogram</span><span>CUDA C++</span><span>7 GPU kernels</span><span>Shared-memory tiling</span><span>Constant memory</span><span>Otsu thresholding</span><span>Sobel edges</span><span>Trained water-score model</span><span>Tesla T4 · 74× speedup</span><span>100% CPU–GPU agreement</span><span>Pinned host buffers</span><span>Coalesced access</span><span>Privatised histogram</span></div></div></div>
@@ -376,7 +376,7 @@ footer{margin-top:118px;border-top:1px solid var(--line);padding:40px 0 52px;col
     <div class="sec-head reveal">
       <span class="eyebrow">Live demo</span>
       <h2>Run the pipeline yourself</h2>
-      <p>Load the sample aerial scene or drop in your own image. The backend runs the compiled CUDA binary when available, otherwise the identical CPU pipeline — and labels which one ran.</p>
+      <p>Load the real Sentinel-2 sample (India flood chip) or drop in your own image. The backend runs the compiled CUDA binary when available, otherwise the identical CPU pipeline — and labels which one ran.</p>
     </div>
     <div class="demo">
       <div class="card reveal">
@@ -404,8 +404,8 @@ footer{margin-top:118px;border-top:1px solid var(--line);padding:40px 0 52px;col
           <button data-mode="trained">Trained</button>
           <button data-mode="manual">Manual</button>
         </div>
-        <label>Manual threshold: <span id="thrVal">130</span> / 255</label>
-        <input type="range" id="thrRange" min="0" max="255" value="130">
+        <label>Manual threshold: <span id="thrVal">150</span> / 255</label>
+        <input type="range" id="thrRange" min="0" max="255" value="150">
         <label>CUDA block size</label>
 <select id="blockSel"><option value="8">8 × 8</option><option value="16" selected>16 × 16</option><option value="32">32 × 32</option></select>
 <p class="note" id="backendNote"></p>
@@ -441,7 +441,7 @@ footer{margin-top:118px;border-top:1px solid var(--line);padding:40px 0 52px;col
       <p>Every stage is a purpose-built kernel: shared-memory tiling with halos, privatised
       histograms, constant-memory model weights and coalesced global access throughout.</p>
     </div>
-    <div class="pipe-panel reveal"><div class="pipe-flow"><div class="pstage"><span class="pnum">1</span><div class="pdot"><svg width="27" height="27" viewBox="0 0 24 24" fill="none"><path d="M4 7h16M4 12h16M4 17h16" stroke="#5fc4ff" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="12" r="3.2" fill="#00d9b5"/></svg></div><h4>Gaussian blur</h4><p>5×5 filter · shared-memory tile + 2px halo</p><span class="kernel">blurKernel</span></div><div class="pstage"><span class="pnum">2</span><div class="pdot"><svg width="27" height="27" viewBox="0 0 24 24" fill="none"><path d="M3 15c2.2 0 2.2 1.8 4.5 1.8S9.7 15 12 15s2.2 1.8 4.5 1.8S18.7 15 21 15" stroke="#5fc4ff" stroke-width="2.2" stroke-linecap="round" fill="none"/><path d="M3 9.5c2.2 0 2.2 1.8 4.5 1.8S9.7 9.5 12 9.5s2.2 1.8 4.5 1.8 2.2-1.8 4.5-1.8" stroke="#00d9b5" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg></div><h4>Water score</h4><p>Learned logistic model · constant-memory weights</p><span class="kernel">scoreKernel</span></div><div class="pstage"><span class="pnum">3</span><div class="pdot"><svg width="27" height="27" viewBox="0 0 24 24" fill="none"><path d="M5 20V10M10 20V4M15 20v-8M20 20V7" stroke="#5fc4ff" stroke-width="2.6" stroke-linecap="round"/></svg></div><h4>Histogram</h4><p>Privatised per-block · shared-memory atomics</p><span class="kernel">histKernel</span></div><div class="pstage"><span class="pnum">4</span><div class="pdot"><svg width="27" height="27" viewBox="0 0 24 24" fill="none"><path d="M4 12h16" stroke="#00d9b5" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="3.5 3.5"/><circle cx="12" cy="12" r="3.4" fill="none" stroke="#5fc4ff" stroke-width="2.2"/></svg></div><h4>Otsu threshold</h4><p>Automatic bimodal threshold selection</p><span class="kernel">otsu (host)</span></div><div class="pstage"><span class="pnum">5</span><div class="pdot"><svg width="27" height="27" viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="3" fill="none" stroke="#5fc4ff" stroke-width="2.2"/><path d="M4 12h16M12 4v16" stroke="#00d9b5" stroke-width="2"/></svg></div><h4>Threshold mask</h4><p>Binary flood mask · score vs threshold</p><span class="kernel">thresholdKernel</span></div><div class="pstage"><span class="pnum">6</span><div class="pdot"><svg width="27" height="27" viewBox="0 0 24 24" fill="none"><path d="M5 5l5 5M19 5l-5 5M5 19l5-5M19 19l-5-5" stroke="#5fc4ff" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="12" r="2.6" fill="#00d9b5"/></svg></div><h4>Majority cleanup</h4><p>3×3 majority vote removes speckle</p><span class="kernel">majorityKernel</span></div><div class="pstage"><span class="pnum">7</span><div class="pdot"><svg width="27" height="27" viewBox="0 0 24 24" fill="none"><rect x="3.5" y="3.5" width="17" height="17" rx="4" fill="rgba(0,163,255,.35)" stroke="#5fc4ff" stroke-width="2"/><path d="M3.5 15c3-2.5 5.5 1.5 8.5-.5s5.5 1 8.5-1.5v7.5h-17z" fill="#00d9b5" opacity=".85"/></svg></div><h4>Sobel + overlay</h4><p>Edges fused with overlay + flood count</p><span class="kernel">sobel + overlay</span></div></div><div class="pipe-io"><span class="io"><i style="background:#8fb0cf"></i>Input · aerial / satellite RGB</span><span class="arrow">⟶</span><span class="io"><i style="background:#22a8ee"></i>Blue · candidate flood region</span><span class="io"><i style="background:#ffd166"></i>Yellow · structural edges</span><span class="arrow">⟶</span><span class="io"><i style="background:#00d9b5"></i>Output · flood % + overlay for review</span></div></div>
+    <div class="pipe-panel reveal"><div class="pipe-flow"><div class="pstage"><span class="pnum">1</span><div class="pdot"><svg width="27" height="27" viewBox="0 0 24 24" fill="none"><path d="M4 7h16M4 12h16M4 17h16" stroke="#5fc4ff" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="12" r="3.2" fill="#00d9b5"/></svg></div><h4>Gaussian blur</h4><p>5×5 filter · shared-memory tile + 2px halo</p><span class="kernel">blurKernel</span></div><div class="pstage"><span class="pnum">2</span><div class="pdot"><svg width="27" height="27" viewBox="0 0 24 24" fill="none"><path d="M3 15c2.2 0 2.2 1.8 4.5 1.8S9.7 15 12 15s2.2 1.8 4.5 1.8S18.7 15 21 15" stroke="#5fc4ff" stroke-width="2.2" stroke-linecap="round" fill="none"/><path d="M3 9.5c2.2 0 2.2 1.8 4.5 1.8S9.7 9.5 12 9.5s2.2 1.8 4.5 1.8 2.2-1.8 4.5-1.8" stroke="#00d9b5" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg></div><h4>Water score</h4><p>MLP24 · 13 rich-RGB+texture features · constant memory</p><span class="kernel">scoreKernel</span></div><div class="pstage"><span class="pnum">3</span><div class="pdot"><svg width="27" height="27" viewBox="0 0 24 24" fill="none"><path d="M5 20V10M10 20V4M15 20v-8M20 20V7" stroke="#5fc4ff" stroke-width="2.6" stroke-linecap="round"/></svg></div><h4>Histogram</h4><p>Privatised per-block · shared-memory atomics</p><span class="kernel">histKernel</span></div><div class="pstage"><span class="pnum">4</span><div class="pdot"><svg width="27" height="27" viewBox="0 0 24 24" fill="none"><path d="M4 12h16" stroke="#00d9b5" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="3.5 3.5"/><circle cx="12" cy="12" r="3.4" fill="none" stroke="#5fc4ff" stroke-width="2.2"/></svg></div><h4>Otsu threshold</h4><p>Automatic bimodal threshold selection</p><span class="kernel">otsu (host)</span></div><div class="pstage"><span class="pnum">5</span><div class="pdot"><svg width="27" height="27" viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="3" fill="none" stroke="#5fc4ff" stroke-width="2.2"/><path d="M4 12h16M12 4v16" stroke="#00d9b5" stroke-width="2"/></svg></div><h4>Threshold mask</h4><p>Binary flood mask · score vs threshold</p><span class="kernel">thresholdKernel</span></div><div class="pstage"><span class="pnum">6</span><div class="pdot"><svg width="27" height="27" viewBox="0 0 24 24" fill="none"><path d="M5 5l5 5M19 5l-5 5M5 19l5-5M19 19l-5-5" stroke="#5fc4ff" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="12" r="2.6" fill="#00d9b5"/></svg></div><h4>Majority cleanup</h4><p>3×3 majority vote ×2 removes speckle</p><span class="kernel">majorityKernel</span></div><div class="pstage"><span class="pnum">7</span><div class="pdot"><svg width="27" height="27" viewBox="0 0 24 24" fill="none"><rect x="3.5" y="3.5" width="17" height="17" rx="4" fill="rgba(0,163,255,.35)" stroke="#5fc4ff" stroke-width="2"/><path d="M3.5 15c3-2.5 5.5 1.5 8.5-.5s5.5 1 8.5-1.5v7.5h-17z" fill="#00d9b5" opacity=".85"/></svg></div><h4>Sobel + overlay</h4><p>Edges fused with overlay + flood count</p><span class="kernel">sobel + overlay</span></div></div><div class="pipe-io"><span class="io"><i style="background:#8fb0cf"></i>Input · aerial / satellite RGB</span><span class="arrow">⟶</span><span class="io"><i style="background:#22a8ee"></i>Blue · candidate flood region</span><span class="io"><i style="background:#ffd166"></i>Yellow · structural edges</span><span class="arrow">⟶</span><span class="io"><i style="background:#00d9b5"></i>Output · flood % + overlay for review</span></div></div>
   </section>
 
   <section class="block" id="results">
@@ -557,22 +557,23 @@ $("runBtn").onclick = async () => {
 
 (async () => {
   const d = await (await fetch("/api/model")).json();
-  const m = d.model, t = m.metrics.test_trained_threshold, o = m.metrics.test_otsu;
+  const m = d.model, t = m.metrics.test, o = m.metrics.valid;
   $("backendNote").textContent = d.cuda_binary_found
     ? "CUDA binary detected — runs execute on the GPU and report per-kernel timings."
     : "No CUDA binary found on this machine — runs use the identical CPU reference pipeline. Build with nvcc (see README) to enable GPU execution.";
   $("modelBox").innerHTML = `
     <table>
-      <tr><th>Metric (test split)</th><th>Trained thr.</th><th>Otsu auto</th></tr>
-      <tr><td>Mean IoU</td><td>${t.mean_iou.toFixed(4)}</td><td>${o.mean_iou.toFixed(4)}</td></tr>
-      <tr><td>Mean Dice</td><td>${t.mean_dice.toFixed(4)}</td><td>${o.mean_dice.toFixed(4)}</td></tr>
+      <tr><th>Metric</th><th>Test (90 chips)</th><th>Validation (89)</th></tr>
+      <tr><td>Mean IoU</td><td>${t.iou.toFixed(4)}</td><td>${o.iou.toFixed(4)}</td></tr>
+      <tr><td>Mean Dice</td><td>${t.dice.toFixed(4)}</td><td>${o.dice.toFixed(4)}</td></tr>
       <tr><td>Precision</td><td>${t.precision.toFixed(4)}</td><td>${o.precision.toFixed(4)}</td></tr>
       <tr><td>Recall</td><td>${t.recall.toFixed(4)}</td><td>${o.recall.toFixed(4)}</td></tr>
       <tr><td>Pixel accuracy</td><td>${t.pixel_accuracy.toFixed(4)}</td><td>${o.pixel_accuracy.toFixed(4)}</td></tr>
     </table>
-    <p class="note">Logistic water-score model trained on ${m.dataset.training_pixels.toLocaleString()}
-    labelled pixels (${m.dataset.train} train / ${m.dataset.val} validation / ${m.dataset.test} test scenes).
-    Learned weights are loaded into CUDA constant memory.</p>`;
+    <p class="note">MLP24 (13 rich-RGB + texture features) trained on real Sen1Floods11
+    Sentinel-2 hand-labeled chips — official splits: ${m.dataset.train} train /
+    ${m.dataset.valid} validation / ${m.dataset.test} test. RGB-only limit: NDWI (NIR)
+    ceiling is 0.572 test IoU (future work). Weights live in CUDA constant memory.</p>`;
   const b = await (await fetch("/api/benchmark")).json();
   if(b.rows.length){
     $("benchBox").innerHTML = `<table>

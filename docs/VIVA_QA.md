@@ -10,7 +10,7 @@ little dependence between pixels — data parallelism. A 4096×4096 image gives
 **Q2. What are your kernels and what does each do?**
 blurKernel (5×5 Gaussian, shared-memory tile+halo), scoreKernel (learned water
 probability), histKernel (privatised histogram), thresholdKernel (binary mask),
-majorityKernel (3×3 cleanup), sobelKernel (edges), overlayKernel (fused
+majorityKernel (3×3 cleanup x2), sobelKernel (edges), overlayKernel (fused
 highlight + atomic flood count).
 
 **Q3. How are threads/blocks/grids organised?**
@@ -25,7 +25,7 @@ threads reuse it. Global reads drop from 25/pixel to ~1/pixel. __syncthreads()
 ensures loading finishes before computation.
 
 **Q5. What is constant memory used for?**
-The 25 Gaussian weights and 6 learned model weights: read by every thread,
+The 25 Gaussian weights and MLP parameters (mu/sd/W1/b1/W2): read by every thread,
 never written during execution. Constant cache broadcasts one value to a whole
 warp efficiently.
 
@@ -50,14 +50,16 @@ difference and mask agreement %. Plus 6 automated tests and ground-truth
 segmentation metrics (IoU/Dice) on a held-out test split.
 
 **Q10. What is the 'intelligent' part?**
-A logistic-regression water model trained on 258,000 labelled pixels from 43
-training scenes (5 colour features). Weights are loaded into constant memory;
-threshold selected on validation data; test IoU 0.857, Dice 0.922.
+An MLP (24 tanh hidden units) over 13 features — rich RGB ratios plus texture
+vs a large-scale blur — trained on real Sen1Floods11 Sentinel-2 hand-labeled
+chips, official splits 252 train / 89 validation / 90 test. Weights live in
+constant memory; threshold 150 + majority cleanup x2 selected on validation.
+Test IoU 0.197, Dice 0.271, precision 0.253, recall 0.665 (validation IoU 0.240).
 
 **Q11. Why Otsu as well as a trained threshold?**
-Trained threshold is optimal for training-like illumination. Otsu adapts per
-image from its own score histogram, robust when lighting/sensor changes. Both
-perform similarly on test data (IoU 0.857 vs 0.860).
+Trained threshold (150, chosen on validation) is optimal for training-like
+imagery. Otsu adapts per image from its own score histogram, robust when
+lighting/sensor changes.
 
 **Q12. What is occupancy and why report it?**
 Ratio of active warps to the maximum per SM. Higher occupancy hides memory
@@ -77,9 +79,11 @@ divergence is minor. Boundary handling avoids branches entirely.
 Gigapixel images would need streamed tiling / multi-GPU.
 
 **Q16. Limitations?**
-Procedurally generated training data; RGB-only (no NIR/NDWI); blue roofs and
-shadows are false positives. Output is a screening highlight for human review,
-not an authoritative flood map.
+Trained on real Sen1Floods11 data, but RGB-only sensing caps quality: test
+IoU 0.197, while an NDWI model using the NIR band reaches 0.572 — the input
+bands are the bottleneck, not the classifier. Muddy water, wet soil, shadows
+and dark vegetation are false positives. Output is a screening highlight for
+human review, not an authoritative flood map.
 
 **Q17. Why pinned memory?**
 cudaMallocHost gives page-locked host buffers → faster DMA transfers and true
