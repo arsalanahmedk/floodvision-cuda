@@ -630,7 +630,7 @@ const revealIO = new IntersectionObserver(es => es.forEach(e => {
 document.querySelectorAll(".reveal").forEach(el => revealIO.observe(el));
 
 const $ = id => document.getElementById(id);
-let imageData = null, result = null, thrMode = "otsu", view = "overlay";
+let imageData = null, result = null, thrMode = "trained", view = "overlay";
 
 function setImage(dataUrl){
   imageData = dataUrl;
