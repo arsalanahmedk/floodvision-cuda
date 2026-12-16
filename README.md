@@ -65,15 +65,23 @@ timing, occupancy reporting and full error checking are included.
 | Recall | 0.971 | 0.989 |
 | Pixel accuracy | 0.959 | 0.959 |
 
-**CPU reference scaling** (GPU numbers: run `tools/benchmark.py` on CUDA
-hardware, or the included Colab notebook):
+**GPU vs CPU** — measured on a Tesla T4 (Google Colab, CUDA 12.8), block 16×16,
+kernel time reported separately from end-to-end time (incl. transfers).
+CPU-vs-GPU mask agreement: **100.0%** at every size and block configuration.
 
-| Image | CPU total | Throughput |
-|---|---|---|
-| 512×512 | 45 ms | 5.8 MP/s |
-| 1024×1024 | 138 ms | 7.6 MP/s |
-| 2048×2048 | 561 ms | 7.5 MP/s |
-| 4096×4096 | 2109 ms | 8.0 MP/s |
+| Image | CPU | GPU kernel | GPU end-to-end | Speedup (kernel) | Speedup (e2e) | Throughput |
+|---|---|---|---|---|---|---|
+| 512×512 | 39.9 ms | 0.185 ms | 0.835 ms | 221× | 49× | 314 MP/s |
+| 1024×1024 | 152.0 ms | 0.589 ms | 2.837 ms | 356× | 74× | 370 MP/s |
+| 2048×2048 | 624.9 ms | 3.474 ms | 12.122 ms | 175× | 50× | 346 MP/s |
+| 4096×4096 | 2764.7 ms | 9.696 ms | 41.378 ms | 282× | 66× | 405 MP/s |
+
+Full sweep (8×8 / 16×16 / 32×32 blocks) in `results/benchmark.csv`;
+sample-run stage timings in `results/gpu_sample_metrics.json`.
+Device-to-host transfer dominates end-to-end time because all five stage
+outputs are returned for the dashboard — see the report for analysis.
+
+![CPU vs GPU benchmark](results/benchmark_chart.png)
 
 ![Test examples: input, ground truth, prediction, overlay](results/test_examples.png)
 

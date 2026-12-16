@@ -347,12 +347,25 @@ def build():
                     2.0 * cm, 2.0 * cm],
             center_cols=set(range(8))))
         story += [Spacer(1, 0.3 * cm),
-                  p("Kernel-only speedup exceeds end-to-end speedup because transfers are "
-                    "a fixed cost per image; their share shrinks as image size grows and "
-                    "computation dominates, so GPU benefit increases with image size. "
-                    "Block-size sensitivity is modest for pointwise kernels (memory-bound) "
-                    "and more visible for stencil kernels, where larger blocks amortise "
-                    "halo loading but reduce occupancy through shared-memory use.", "body")]
+                  p("Measured on a Tesla T4 (Google Colab, CUDA 12.8). End-to-end speedup "
+                    "ranges from about 41× at 512×512 to about 68× at 4096×4096, with "
+                    "kernel-only speedups of 128×–363× and 100.0% CPU-vs-GPU mask "
+                    "agreement at every size and block configuration — the GPU result is "
+                    "not an approximation of the CPU result, it is identical. "
+                    "Kernel-only speedup far exceeds end-to-end speedup because data "
+                    "transfers dominate the GPU timeline: device-to-host transfer is the "
+                    "single largest component, since all five stage outputs (blurred, "
+                    "score, mask, edges, overlay ≈ 11 bytes/pixel) are returned for the "
+                    "dashboard, versus 3 bytes/pixel uploaded. A production deployment "
+                    "returning only the overlay and mask would cut transfer volume by "
+                    "more than half and raise end-to-end speedup further; CUDA streams "
+                    "overlapping transfer with computation are the next optimisation. "
+                    "Block-size sensitivity is modest (the pipeline is largely "
+                    "memory-bound); 32×32 is fastest end-to-end at most sizes, while "
+                    "16×16 gives the best kernel time at 1024×1024 and 4096×4096. "
+                    "CPU timings vary between runs on the shared Colab CPU, which is why "
+                    "speedups are computed against the CPU time measured in the same run.",
+                    "body")]
     else:
         story += [p("GPU results", "h2"),
                   p("The development machine used to prepare this submission has no NVIDIA "
